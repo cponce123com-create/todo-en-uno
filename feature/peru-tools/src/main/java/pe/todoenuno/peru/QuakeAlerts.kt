@@ -1,5 +1,6 @@
 package pe.todoenuno.peru
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -56,6 +57,8 @@ internal object QuakeAlerts {
         }
     }
 
+    // allowed() checks both POST_NOTIFICATIONS and the app-level notification toggle.
+    @SuppressLint("MissingPermission")
     fun notify(context: Context, report: QuakeReport) {
         if (!allowed(context)) return
         ensureChannel(context)
