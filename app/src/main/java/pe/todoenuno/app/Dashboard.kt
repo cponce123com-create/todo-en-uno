@@ -23,6 +23,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import pe.todoenuno.catalog.ToolCatalog
 import pe.todoenuno.catalog.ToolCategory
 import pe.todoenuno.catalog.ToolDefinition
+import pe.todoenuno.catalog.CatalogMode
+import pe.todoenuno.catalog.ToolFilters
 
 private val defaultQuickAccess = listOf(
     "flashlight","calculator","recorder","compass","qr","countdown"
@@ -78,10 +82,7 @@ fun HomeDashboard(
     val favorites by model.favorites.collectAsState()
     val results=remember(query) {
         if(query.isBlank()) emptyList()
-        else ToolCatalog.tools.filter { tool ->
-            tool.title.contains(query.trim(),ignoreCase=true) ||
-                tool.description.contains(query.trim(),ignoreCase=true)
-        }
+        else ToolFilters.visible(ToolCatalog.tools,CatalogMode.HOME,query,"Todas",emptySet())
     }
     LazyColumn(
         modifier=Modifier.fillMaxSize(),
@@ -162,9 +163,28 @@ fun HomeDashboard(
                 value=query,onValueChange=model::onQueryChanged,
                 label={Text("Buscar herramientas")},
                 placeholder={Text("Ej. brújula, calculadora, química…")},
+                trailingIcon={if(query.isNotEmpty()) IconButton(onClick=model::clearSearch) {
+                    Text("×",modifier=Modifier.semantics { contentDescription="Limpiar búsqueda" })
+                }},
                 modifier=Modifier.fillMaxWidth().testTag("tool_search"),
                 shape=RoundedCornerShape(24.dp),singleLine=true
             )
+        }
+        if(query.isBlank()) item {
+            Card(onClick={onOpen("earthquakes")},modifier=Modifier.fillMaxWidth().testTag("priority_earthquake"),
+                colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),
+                shape=RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("🌎",fontSize=25.sp,modifier=Modifier.clearAndSetSemantics {})
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Text("Sismos en Perú",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("Reportes IGP / USGS y avisos opcionales",style=MaterialTheme.typography.bodySmall,
+                            color=MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Text("Ver reportes ›",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
         }
         if(query.isNotBlank()) {
             if(results.isEmpty()) item { Text("No encontramos coincidencias.") }

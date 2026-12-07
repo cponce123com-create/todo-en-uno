@@ -1,5 +1,12 @@
 # Todo en Uno · Android
 
+## Versión 0.8.1 — Alertas de sismos de mejor esfuerzo
+
+- Sismos destacados en Inicio y buscables por sinónimos y texto sin tildes.
+- Consulta paralela IGP/CENSIS y USGS, con notificación dentro de la app y seguimiento opcional del sistema.
+- La actualización visible ronda un minuto; WorkManager puede tardar 15 minutos o más. No es alerta temprana ni garantiza anticipación.
+- Todo en Uno no recibe las alertas privadas de Google; se recomienda mantener habilitadas las alertas nativas de Android.
+
 ## Versión 0.7.0 — Rediseño y expansión educativa
 
 - Inicio con diseño premium, accesos rápidos 3D personalizables y categorías.

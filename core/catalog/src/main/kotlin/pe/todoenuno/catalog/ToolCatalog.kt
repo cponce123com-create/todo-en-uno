@@ -24,6 +24,7 @@ data class ToolDefinition(
     val description: String,
     val emoji: String,
     val category: ToolCategory,
+    val keywords: List<String> = emptyList(),
 )
 
 object ToolCatalog {
@@ -73,7 +74,8 @@ object ToolCatalog {
         ToolDefinition("blocks", "Bloques clásicos", "Completa filas con sombra de caída y controles sostenidos", "🧱", ToolCategory.JUEGOS),
         ToolDefinition("shooter", "Nave espacial", "Nave con disparo continuo, impactos y controles simultáneos", "🚀", ToolCategory.JUEGOS),
         ToolDefinition("photopdf", "Creador de PDF", "Componer hasta diez fotos en PDF", "🖼️", ToolCategory.PRODUCTIVIDAD),
-        ToolDefinition("earthquakes", "Sismos en Perú", "Consulta datos oficiales del IGP", "🌎", ToolCategory.PERU),
+        ToolDefinition("earthquakes", "Sismos en Perú", "Reportes del IGP y USGS; avisos de mejor esfuerzo", "🌎", ToolCategory.PERU,
+            listOf("sismo", "terremoto", "temblor", "alerta sísmica", "alertas", "IGP", "CENSIS")),
         ToolDefinition("idvault", "Mi DNI seguro", "Fotos cifradas en el teléfono", "🪪", ToolCategory.PERSONAL),
         ToolDefinition("notes", "Notas rápidas", "Notas locales y búsqueda", "📒", ToolCategory.PERSONAL),
         ToolDefinition("bible", "Biblia RV1909", "66 libros disponibles sin conexión", "📖", ToolCategory.LECTURA),

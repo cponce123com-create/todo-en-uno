@@ -1,5 +1,14 @@
 # Hoja de ruta — Todo en Uno
 
+## Sprint 0.8.1 — Catálogo adaptable y avisos sísmicos
+
+- [x] Acceso prioritario a sismos en Inicio y búsqueda por sinónimos y tildes.
+- [x] Cuadrícula adaptable y modo lista para herramientas y favoritos.
+- [x] Consulta paralela IGP/CENSIS y USGS, con umbral y avisos opcionales.
+- [ ] Validar permisos, entrega de avisos y consumo en teléfonos Android 8–15.
+- [ ] Configurar backend y FCM si se requiere entrega rápida con la aplicación cerrada.
+- [ ] Confirmar CI, pruebas y Lint.
+
 ## 0.1.0: estructura y primeras utilidades
 
 - [x] Repositorio Android Kotlin / Compose y modularización inicial.
