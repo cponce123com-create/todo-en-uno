@@ -206,7 +206,7 @@ fun EarthquakesPeruScreen() {
                     prefs.edit().putLong("updated",updated).putString("reports",json.toString()).apply()
                     val alertPrefs=context.getSharedPreferences(QuakeAlerts.PREFS,Context.MODE_PRIVATE)
                     alertPrefs.edit().putBoolean("initialized",true)
-                        .putStringSet("seen",HashSet((alertPrefs.getStringSet("seen",emptySet()).orEmpty()+list.map{it.eventId}).takeLast(500))).apply()
+                        .putStringSet("seen",HashSet((alertPrefs.getStringSet("seen",emptySet()).orEmpty()+list.map{it.eventId}).toList().take(500))).apply()
                     status=if(list.isEmpty())"El servicio no devolvió eventos." else "Consulta completada."
                 }.onFailure{status="No se pudo consultar ninguna fuente sísmica. Revisa tu conexión."}
             loading=false

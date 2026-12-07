@@ -140,7 +140,7 @@ class QuakeAlertWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val now = System.currentTimeMillis()
             events.filter { it.eventId !in seen && (it.magnitude ?: 0.0) >= min && (it.eventTimeMillis ?: 0L) >= now - 3_600_000L }
                 .forEach { QuakeAlerts.notify(applicationContext, it) }
-            prefs.edit().putStringSet("seen", HashSet((seen + events.map { it.eventId }).takeLast(500))).apply()
+            prefs.edit().putStringSet("seen", HashSet((seen + events.map { it.eventId }).toList().take(500))).apply()
             Result.success()
         } catch (_: Exception) { Result.retry() }
     }
