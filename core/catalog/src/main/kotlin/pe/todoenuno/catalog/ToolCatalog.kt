@@ -75,7 +75,7 @@ object ToolCatalog {
         ToolDefinition("shooter", "Nave espacial", "Nave con disparo continuo, impactos y controles simultáneos", "🚀", ToolCategory.JUEGOS),
         ToolDefinition("photopdf", "Creador de PDF", "Componer hasta diez fotos en PDF", "🖼️", ToolCategory.PRODUCTIVIDAD),
         ToolDefinition("earthquakes", "Sismos en Perú", "Reportes del IGP y USGS; avisos de mejor esfuerzo", "🌎", ToolCategory.PERU,
-            listOf("sismo", "terremoto", "temblor", "alerta sísmica", "alertas", "IGP", "CENSIS")),
+            listOf("sismo", "sismos", "terremoto", "temblor", "alerta sísmica", "alertas sísmicas", "alertas", "IGP", "CENSIS")),
         ToolDefinition("idvault", "Mi DNI seguro", "Fotos cifradas en el teléfono", "🪪", ToolCategory.PERSONAL),
         ToolDefinition("notes", "Notas rápidas", "Notas locales y búsqueda", "📒", ToolCategory.PERSONAL),
         ToolDefinition("bible", "Biblia RV1909", "66 libros disponibles sin conexión", "📖", ToolCategory.LECTURA),

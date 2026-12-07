@@ -1,5 +1,6 @@
 package pe.todoenuno.peru
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -56,6 +57,8 @@ internal object QuakeAlerts {
         }
     }
 
+    // allowed() checks both POST_NOTIFICATIONS and the app-level notification toggle.
+    @SuppressLint("MissingPermission")
     fun notify(context: Context, report: QuakeReport) {
         if (!allowed(context)) return
         ensureChannel(context)
@@ -140,7 +143,7 @@ class QuakeAlertWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val now = System.currentTimeMillis()
             events.filter { it.eventId !in seen && (it.magnitude ?: 0.0) >= min && (it.eventTimeMillis ?: 0L) >= now - 3_600_000L }
                 .forEach { QuakeAlerts.notify(applicationContext, it) }
-            prefs.edit().putStringSet("seen", HashSet((seen + events.map { it.eventId }).takeLast(500))).apply()
+            prefs.edit().putStringSet("seen", HashSet((seen + events.map { it.eventId }).toList().take(500))).apply()
             Result.success()
         } catch (_: Exception) { Result.retry() }
     }
