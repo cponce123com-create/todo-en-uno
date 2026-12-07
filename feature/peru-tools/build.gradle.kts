@@ -20,6 +20,10 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation(libs.work.runtime)
+    implementation(libs.core.ktx)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
 }

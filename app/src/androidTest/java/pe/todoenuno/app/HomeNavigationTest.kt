@@ -47,4 +47,9 @@ class HomeNavigationTest {
         }
         compose.onNodeWithTag("tool_metronome").assertDoesNotExist()
     }
+
+    @Test fun earthquakeReportsAreProminentFromHome() {
+        compose.onNodeWithTag("priority_earthquake").performClick()
+        compose.onNodeWithText("Sismos registrados en Perú").assertExists()
+    }
 }

@@ -13,13 +13,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -181,13 +182,15 @@ private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String
     val tools = ToolFilters.visible(ToolCatalog.tools, mode, query, category, favorites)
     var gridMode by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns=GridCells.Adaptive(minSize=150.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (mode == CatalogMode.HOME) item { WelcomeHeader() }
-        item {
+        if (mode == CatalogMode.HOME) item(span={GridItemSpan(maxLineSpan)}) { WelcomeHeader() }
+        item(span={GridItemSpan(maxLineSpan)}) {
             Text(
                 when (mode) {
                     CatalogMode.HOME -> "Encuentra lo que necesitas"
@@ -198,7 +201,7 @@ private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String
                 fontWeight = FontWeight.Bold
             )
         }
-        item {
+        item(span={GridItemSpan(maxLineSpan)}) {
             OutlinedTextField(
                 value = query,
                 onValueChange = model::onQueryChanged,
@@ -206,10 +209,13 @@ private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String
                 singleLine = true,
                 label = { Text("Buscar una herramienta") },
                 placeholder = { Text("Ej. kilómetros, linterna...") },
+                trailingIcon={if(query.isNotEmpty()) androidx.compose.material3.IconButton(onClick=model::clearSearch) {
+                    Text("×",modifier=Modifier.semantics { contentDescription="Limpiar búsqueda" })
+                }},
                 shape = RoundedCornerShape(18.dp)
             )
         }
-        if (mode == CatalogMode.ALL) item {
+        if (mode != CatalogMode.HOME) item(span={GridItemSpan(maxLineSpan)}) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 androidx.compose.material3.FilterChip(
                     selected=gridMode,onClick={gridMode=true},
@@ -221,7 +227,7 @@ private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String
                 )
             }
         }
-        if (mode == CatalogMode.ALL) item {
+        if (mode == CatalogMode.ALL) item(span={GridItemSpan(maxLineSpan)}) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -240,7 +246,7 @@ private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String
                 }
             }
         }
-        if (tools.isEmpty()) item {
+        if (tools.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) {
             Text(
                 if (mode == CatalogMode.FAVORITES) "Aún no tienes herramientas favoritas o no coinciden con tu búsqueda."
                 else "No encontramos herramientas con esa búsqueda.",
@@ -248,28 +254,20 @@ private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String
                 modifier = Modifier.padding(vertical = 28.dp)
             )
         }
-        if (mode == CatalogMode.ALL && !gridMode) {
-            items(tools, key = { it.id }) { tool ->
+        if (mode != CatalogMode.HOME && !gridMode) {
+            items(tools, key = { it.id }, span={GridItemSpan(maxLineSpan)}) { tool ->
                 ToolCatalogCard(tool, tool.id in favorites, { open(tool.id) }) {
                     model.toggleFavorite(tool.id)
                 }
             }
         } else {
-            items(tools.chunked(3), key = { it.first().id }) { chunk ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    chunk.forEach { tool ->
-                        ToolTile(
-                            modifier = Modifier.weight(1f),
-                            tool = tool,
-                            favorite = tool.id in favorites,
-                            open = { open(tool.id) },
-                            toggle = { model.toggleFavorite(tool.id) }
-                        )
-                    }
-                    repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
-                }
+            items(tools, key = { it.id }) { tool ->
+                ToolTile(
+                    modifier = Modifier.fillMaxWidth(), tool=tool, favorite=tool.id in favorites,
+                    open={open(tool.id)}, toggle={model.toggleFavorite(tool.id)}
+                )
             }
-            if (mode == CatalogMode.HOME && query.isBlank()) item {
+            if (mode == CatalogMode.HOME && query.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {
                 Text(
                     "Desliza a Herramientas para explorar el catálogo completo.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

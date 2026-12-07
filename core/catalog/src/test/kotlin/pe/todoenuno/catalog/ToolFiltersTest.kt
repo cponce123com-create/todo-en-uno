@@ -27,4 +27,10 @@ class ToolFiltersTest {
         )
         assertEquals(listOf("flashlight"), result.map { it.id })
     }
+
+    @Test fun searchIgnoresAccentsAndMatchesSismoSynonyms() {
+        val earthquakes=ToolFilters.visible(ToolCatalog.tools,CatalogMode.ALL,"alertas sismicas","Todas",emptySet())
+        assertTrue(earthquakes.any { it.id=="earthquakes" })
+        assertTrue(ToolFilters.visible(ToolCatalog.tools,CatalogMode.ALL,"terremoto","Todas",emptySet()).any { it.id=="earthquakes" })
+    }
 }
