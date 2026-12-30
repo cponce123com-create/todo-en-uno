@@ -52,7 +52,7 @@ data class Checklist(val id: String, val name: String, val items: List<ListItem>
         fun parse(raw: String): ListItem {
             val match = Regex("^(.*\\S)\\s+(?:s/\\.?\\s*)?(\\d+(?:[.,]\\d{1,2})|(?<=s/\\s?)\\d+)$", RegexOption.IGNORE_CASE).find(raw.trim())
                 ?: return ListItem(raw.trim())
-            return ListItem(match.groupValues[1].trim(), price = match.groupValues[2].replace(',', '.').toDoubleOrNull())
+            return ListItem(match.groupValues[1].replace(Regex("\\s+s/\\.?$", RegexOption.IGNORE_CASE), "").trim(), price = match.groupValues[2].replace(',', '.').toDoubleOrNull())
         }
     }
 }
