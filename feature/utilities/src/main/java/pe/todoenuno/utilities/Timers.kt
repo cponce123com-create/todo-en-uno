@@ -157,6 +157,12 @@ private fun lapText(millis: Long) =
 fun CountdownScreen() {
     val context = LocalContext.current
     val prefs = timerPrefs()
+    var exact by remember { mutableStateOf(Alerts.canScheduleExactly(context)) }
+    val exactRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        exact = Alerts.canScheduleExactly(context)
+        if (exact) Alerts.reschedulePending(context)
+    }
+    LaunchedEffect(Unit) { while (true) { delay(5_000); exact = Alerts.canScheduleExactly(context) } }
     var total by remember { mutableLongStateOf(prefs.getLong("cd_total", 300_000L)) }
     var left by remember { mutableLongStateOf(prefs.getLong("cd_left", total)) }
     var end by remember { mutableLongStateOf(prefs.getLong("cd_end", 0L)) }
@@ -217,6 +223,9 @@ fun CountdownScreen() {
             }
         }
         if (!Alerts.canNotify(context)) Note("Sin permiso de notificaciones, solo sonará con esta pantalla abierta.")
+        if (!exact && Build.VERSION.SDK_INT >= 31) Panel(onClick = { runCatching { exactRequest.launch(Alerts.exactAlarmSettings(context)) } }) {
+            Text("Activa alarmas y recordatorios para que el temporizador suene a tiempo en segundo plano.")
+        }
     }
 }
 
