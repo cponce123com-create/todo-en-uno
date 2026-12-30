@@ -40,7 +40,32 @@ adb shell screencap -p /sdcard/picker-with-audio.png
 adb pull /sdcard/picker-with-audio.png demo-output/
 adb shell uiautomator dump /sdcard/picker.xml
 adb pull /sdcard/picker.xml demo-output/
-adb shell input tap 220 500
+adb shell input tap 70 125
+sleep 2
+adb shell uiautomator dump /sdcard/drawer.xml
+adb pull /sdcard/drawer.xml demo-output/
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as ET,re
+def tap(label, required=True):
+    subprocess.run(['adb','shell','uiautomator','dump','/sdcard/state.xml'],check=True,stdout=subprocess.DEVNULL)
+    subprocess.run(['adb','pull','/sdcard/state.xml','demo-output/state.xml'],check=True,stdout=subprocess.DEVNULL)
+    root=ET.parse('demo-output/state.xml')
+    for el in root.iter('node'):
+        if label.lower() in (el.get('text','')+' '+el.get('content-desc','')).lower():
+            nums=list(map(int,re.findall(r'\d+',el.get('bounds',''))))
+            if len(nums)==4:
+                subprocess.run(['adb','shell','input','tap',str((nums[0]+nums[2])//2),str((nums[1]+nums[3])//2)],check=True)
+                return True
+    if required: raise RuntimeError('No se encontró '+label)
+    return False
+import time
+tap('Downloads')
+time.sleep(4)
+tap('Audio-de-prueba')
+time.sleep(3)
+tap('Open',False)
+time.sleep(3)
+PY
 sleep 6
 adb shell screencap -p /sdcard/player-after-select.png
 adb pull /sdcard/player-after-select.png demo-output/
