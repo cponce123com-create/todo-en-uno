@@ -45,12 +45,13 @@ jobs:
       - name: Preparar firma fija
         env:
           CLAVE_APP: ${{ secrets.CLAVE_APP }}
+          TODO_DEBUG_KEY_PASSWORD: ${{ secrets.TODO_DEBUG_KEY_PASSWORD }}
         run: |
-          if [ -n "$CLAVE_APP" ]; then
+          if [ -n "$CLAVE_APP" ] && [ -n "$TODO_DEBUG_KEY_PASSWORD" ]; then
             echo "$CLAVE_APP" | base64 -d > "$RUNNER_TEMP/clave.keystore"
             echo "CLAVE_ARCHIVO=$RUNNER_TEMP/clave.keystore" >> "$GITHUB_ENV"
           else
-            echo "::warning::Sin CLAVE_APP: este APK no podrá actualizar a otro instalado antes."
+            echo "::warning::Sin CLAVE_APP o TODO_DEBUG_KEY_PASSWORD: se usará la firma debug del ejecutor."
           fi
       - name: Compilar
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue
