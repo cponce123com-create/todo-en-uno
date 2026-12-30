@@ -52,4 +52,46 @@ class HomeNavigationTest {
         compose.onNodeWithTag("priority_earthquake").performClick()
         compose.onNodeWithText("Sismos registrados en Perú").assertExists()
     }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        android.os.SystemClock.sleep(700)
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val folder = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        val image = instrumentation.uiAutomation.takeScreenshot()?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return
+        java.io.File(folder).mkdirs()
+        java.io.File(folder, "con_datos_$name.jpg").outputStream().use {
+            android.graphics.Bitmap.createScaledBitmap(image, image.width / 2, image.height / 2, true)
+                .compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it)
+        }
+    }
+
+    @Test fun catalogFavoritesAndSettingsOpen() {
+        compose.onNodeWithTag("tab_all").performClick()
+        shot("zz_catalogo")
+        compose.onNodeWithContentDescription("Ver en lista").performClick()
+        shot("zz_catalogo_lista")
+        compose.onNodeWithContentDescription("Ver en cuadrícula").performClick()
+        compose.onNodeWithTag("tab_favorites").performClick()
+        shot("zz_favoritos")
+        compose.onNodeWithTag("tab_settings").performClick()
+        compose.onNodeWithText("Guardar copia").assertExists()
+        shot("zz_ajustes")
+    }
+
+    @Test fun noteIsSavedWhenLeavingWithoutPressingSave() {
+        val text = "Nota de prueba ${System.nanoTime()}"
+        compose.onNodeWithTag("tab_all").performClick()
+        compose.onNodeWithTag("tool_search").performTextInput("se guardan solas")
+        compose.onNodeWithTag("tool_notes").performClick()
+        compose.waitUntil(7_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("Nueva nota")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Nueva nota").performClick()
+        compose.onNodeWithText("Escribe aquí…").performTextInput(text)
+        shot("zz_nota")
+        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.onNodeWithText(text).assertExists()
+        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.onNodeWithTag("tool_notes").performClick()
+        compose.waitUntil(7_000) { compose.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    }
 }

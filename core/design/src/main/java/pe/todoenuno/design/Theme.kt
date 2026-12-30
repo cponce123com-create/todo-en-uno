@@ -78,6 +78,15 @@ object Appearance {
 
 val LocalDark = staticCompositionLocalOf { false }
 
+/**
+ * Relleno de botones cuando el color legible como texto no luce como relleno: el ámbar y el lima
+ * tendrían que oscurecerse hasta parecer marrón u oliva.
+ */
+private val LocalFill = staticCompositionLocalOf<Pair<Color, Color>?> { null }
+
+val accentFill: Color @Composable get() = LocalFill.current?.first ?: MaterialTheme.colorScheme.primary
+val onAccentFill: Color @Composable get() = LocalFill.current?.second ?: MaterialTheme.colorScheme.onPrimary
+
 val Outfit = FontFamily(
     Font(R.font.outfit_regular, FontWeight.Normal),
     Font(R.font.outfit_medium, FontWeight.Medium),
@@ -170,10 +179,13 @@ fun TodoTheme(dark: Boolean = isDarkNow(), accent: Tone = Appearance.accent, con
 /** Dentro de una herramienta, el acento pasa a ser el color de su categoría. */
 @Composable
 fun ToneTheme(tone: Tone, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = MaterialTheme.colorScheme.tinted(tone, LocalDark.current),
-        typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content,
-    )
+    val fill = if (!LocalDark.current && tone.ink != Color.White) tone.from to tone.ink else null
+    CompositionLocalProvider(LocalFill provides fill) {
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.tinted(tone, LocalDark.current),
+            typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content,
+        )
+    }
 }
 
 @Composable

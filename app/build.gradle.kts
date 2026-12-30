@@ -18,13 +18,14 @@ android {
         versionName = "1.0.0"
     }
 
-    // Con las variables CLAVE_*, todas las compilaciones comparten firma y se actualizan sin desinstalar.
+    // Con el secreto CLAVE_APP todas las compilaciones comparten firma y se actualizan sin desinstalar.
+    // Lo que protege la firma es el archivo, que nunca está en el repositorio; la contraseña no es secreta.
     val keyFile = System.getenv("CLAVE_ARCHIVO")?.takeIf { it.isNotBlank() && file(it).exists() }
     if (keyFile != null) signingConfigs.create("fija") {
         storeFile = file(keyFile)
-        storePassword = System.getenv("CLAVE_SECRETA")
+        storePassword = "todoenuno"
         keyAlias = "todoenuno"
-        keyPassword = System.getenv("CLAVE_SECRETA")
+        keyPassword = "todoenuno"
     }
 
     buildTypes {

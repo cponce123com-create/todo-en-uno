@@ -139,7 +139,8 @@ fun TunerScreen() {
     KeepScreenOn(mic.granted)
     ToolColumn(centered = true, spacing = 18.dp) {
         if (!mic.granted) { PermissionCard(Ph.guitar, "Se escucha tu instrumento para reconocer la nota. No se graba nada.", "Permitir micrófono", onClick = mic.ask); return@ToolColumn }
-        Text(pitch?.note?.trimEnd { it.isDigit() || it == '-' } ?: "–", fontSize = 108.sp, lineHeight = 118.sp, fontWeight = FontWeight.Bold, color = color)
+        if (pitch == null) Ico(Ph.guitar, Modifier.padding(vertical = 14.dp), 90.dp, color)
+        else Text(pitch?.note.orEmpty().trimEnd { it.isDigit() || it == '-' }, fontSize = 108.sp, lineHeight = 118.sp, fontWeight = FontWeight.Bold, color = color)
         Text(when {
             pitch == null -> "Toca una cuerda"
             good -> "Afinado"

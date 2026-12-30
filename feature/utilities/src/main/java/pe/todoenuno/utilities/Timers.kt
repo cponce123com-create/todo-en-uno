@@ -264,9 +264,9 @@ fun PomodoroScreen() {
     LaunchedEffect(running, remaining == 0L) { if (running && remaining == 0L) change(finished = true) }
     val start = withNoticePermission { store(left, System.currentTimeMillis() + left) }
     KeepScreenOn(running)
-    val color = if (focus) MaterialTheme.colorScheme.primary else Tone.GREEN.readable()
+    val color = if (focus) accentFill else Tone.GREEN.readable()
     ToolColumn(centered = true) {
-        Picker(listOf(true, false), focus, Modifier.wrapContentWidth(),
+        Picker(listOf(true, false), focus, centered = true,
             label = { if (it) "Enfoque" else "Descanso" }, icon = { if (it) Ph.brain else Ph.coffee }) {
             if (it != focus) { Alerts.remove(context, Alerts.POMODORO_ID); change(finished = false) }
         }

@@ -105,7 +105,7 @@ fun MetronomeScreen() {
             Slider(bpm.toFloat(), { bpm = it.roundToInt() }, Modifier.weight(1f).padding(horizontal = 10.dp), valueRange = 30f..240f)
             IconAction(Ph.plus, "Más rápido", filled = true, enabled = bpm < 240) { bpm++ }
         }
-        Picker(listOf(1, 2, 3, 4, 6), beats, centered = true, label = { if (it == 1) "Sin acento" else "$it tiempos" }) { beats = it }
+        Picker(listOf(1, 2, 3, 4, 6), beats, centered = true, label = { when (it) { 1 -> "Libre"; 6 -> "6/8"; else -> "$it/4" } }) { beats = it }
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundAction(if (running) Ph.stop else Ph.play, if (running) "Detener" else "Iniciar") { error = false; running = !running }
             SoftButton("Marcar a mano", icon = Ph.target) {

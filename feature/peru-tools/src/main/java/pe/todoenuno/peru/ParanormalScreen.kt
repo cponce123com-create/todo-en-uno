@@ -31,7 +31,7 @@ fun ParanormalScreen() {
     val manager=remember(context){context.getSystemService(Context.SENSOR_SERVICE) as SensorManager}
     val sensor=remember(manager){manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)}
     var field by remember { mutableStateOf<Float?>(null) }
-    var boardLetter by remember { mutableStateOf("–") }
+    var boardLetter by remember { mutableStateOf("?") }
     var boardHistory by remember { mutableStateOf("") }
     var light by remember { mutableIntStateOf(0) }
     var spiritText by remember { mutableStateOf("Silencio") }
@@ -83,7 +83,7 @@ fun ParanormalScreen() {
                     listOf("SÍ","NO","ADIÓS").forEach { word -> SoftButton(word,Modifier.weight(1f)){mark(" $word ")} }
                 }
                 MainButton("Mover al azar",Modifier.fillMaxWidth(),Ph.shuffle){mark(('A'..'Z').random().toString());beep()}
-                TextButton({boardHistory="";boardLetter="–"}){Text("Limpiar")}
+                TextButton({boardHistory="";boardLetter="?"}){Text("Limpiar")}
             }
             1 -> {
                 Text(spiritText,Modifier.fillMaxWidth().padding(vertical=30.dp),textAlign=TextAlign.Center,style=MaterialTheme.typography.headlineMedium)

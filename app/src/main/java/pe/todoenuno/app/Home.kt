@@ -164,7 +164,7 @@ private fun LivePanel(onOpen: (String) -> Unit) {
                 val back = if (torch.on) Brush.linearGradient(listOf(Tone.AMBER.from, Tone.AMBER.to)) else SolidColor(scheme.surfaceContainer)
                 val ink = if (torch.on) Tone.AMBER.ink else scheme.onSurface
                 LiveTile(back, Modifier.weight(1f).semantics { stateDescription = if (torch.on) "Encendida" else "Apagada" }, "Linterna", { torch.toggle() }) {
-                    Ico(Ph.flashlight, size = 40.dp, tint = if (torch.on) ink else Tone.AMBER.readable())
+                    Ico(Ph.flashlight, size = 34.dp, tint = if (torch.on) ink else Tone.AMBER.readable())
                     Spacer(Modifier.weight(1f))
                     Text("Linterna", color = ink, style = MaterialTheme.typography.titleMedium)
                     Text(if (torch.on) "Encendida" else "Toca para encender", color = ink, style = MaterialTheme.typography.bodySmall)
@@ -174,14 +174,14 @@ private fun LivePanel(onOpen: (String) -> Unit) {
             val tone = if (now != null && !now.day) Tone.INDIGO else Tone.BLUE
             LiveTile(Brush.linearGradient(listOf(tone.from, tone.to)), Modifier.weight(1f), "Clima", { onOpen("weather") }) {
                 if (now == null) {
-                    Ico(Ph.cloudSun, size = 40.dp, tint = Color.White)
+                    Ico(Ph.cloudSun, size = 34.dp, tint = Color.White)
                     Spacer(Modifier.weight(1f))
                     Text("Clima", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Text("Elige tu ciudad", color = Color.White, style = MaterialTheme.typography.bodySmall)
                 } else {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text("${now.temperature.roundToInt()}°", color = Color.White, fontSize = 42.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold)
-                        Ico(weatherIcon(now.code, now.day), size = 38.dp, tint = Color.White)
+                        Text("${now.temperature.roundToInt()}°", color = Color.White, fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold)
+                        Ico(weatherIcon(now.code, now.day), size = 34.dp, tint = Color.White)
                     }
                     Spacer(Modifier.weight(1f))
                     Text(now.place.name, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -194,8 +194,8 @@ private fun LivePanel(onOpen: (String) -> Unit) {
             val level = battery?.percent ?: 0
             Meter("Batería", level / 100f, "$level", when { level <= 20 -> Tone.RED; battery?.charging == true -> Tone.AMBER; else -> Tone.GREEN }, Modifier.weight(1f)) { onOpen("device") }
             Meter("Espacio usado", used, "${(used * 100).roundToInt()}", if (used > .9f) Tone.RED else Tone.CYAN, Modifier.weight(1f)) { onOpen("device") }
-            LiveTile(Brush.linearGradient(listOf(Tone.RED.from, Tone.RED.to)), Modifier.weight(1f), "Emergencia", { onOpen("sos") }, 116.dp) {
-                Ico(Ph.siren, size = 38.dp, tint = Color.White)
+            LiveTile(Brush.linearGradient(listOf(Tone.RED.from, Tone.RED.to)), Modifier.weight(1f), "Emergencia", { onOpen("sos") }, 100.dp) {
+                Ico(Ph.siren, size = 32.dp, tint = Color.White)
                 Spacer(Modifier.weight(1f))
                 Text("Emergencia", color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
@@ -221,7 +221,7 @@ private fun LivePanel(onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun LiveTile(back: Brush, modifier: Modifier, name: String, onClick: () -> Unit, height: Dp = 142.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun LiveTile(back: Brush, modifier: Modifier, name: String, onClick: () -> Unit, height: Dp = 118.dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Column(modifier.height(height).clip(shape).background(back).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f), shape)
         .clickable(role = Role.Button, onClickLabel = name, onClick = onClick).padding(14.dp), content = content)
@@ -229,8 +229,8 @@ private fun LiveTile(back: Brush, modifier: Modifier, name: String, onClick: () 
 
 @Composable
 private fun Meter(label: String, value: Float, text: String, tone: Tone, modifier: Modifier, onClick: () -> Unit) {
-    LiveTile(SolidColor(MaterialTheme.colorScheme.surfaceContainer), modifier, label, onClick, 116.dp) {
-        Ring(value, Modifier.size(58.dp), 7.dp, tone.readable()) { Text(text, style = MaterialTheme.typography.titleMedium) }
+    LiveTile(SolidColor(MaterialTheme.colorScheme.surfaceContainer), modifier, label, onClick, 100.dp) {
+        Ring(value, Modifier.size(48.dp), 6.dp, tone.readable()) { Text(text, style = MaterialTheme.typography.titleSmall) }
         Spacer(Modifier.weight(1f))
         Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

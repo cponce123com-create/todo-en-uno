@@ -152,11 +152,11 @@ fun MainButton(text: String, modifier: Modifier = Modifier, @DrawableRes icon: I
     Button(
         onClick, modifier.heightIn(min = 54.dp), enabled, RoundedCornerShape(18.dp),
         ButtonDefaults.buttonColors(
-            containerColor = if (danger) scheme.error else scheme.primary,
-            contentColor = if (danger) scheme.onError else scheme.onPrimary),
+            containerColor = if (danger) scheme.error else accentFill,
+            contentColor = if (danger) scheme.onError else onAccentFill),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) { ButtonContent(text, icon, if (!enabled) scheme.onSurface.copy(alpha = .38f)
-        else if (danger) scheme.onError else scheme.onPrimary) }
+        else if (danger) scheme.onError else onAccentFill) }
 }
 
 @Composable
@@ -197,7 +197,7 @@ fun IconAction(@DrawableRes icon: Int, description: String, modifier: Modifier =
 /** Botón circular grande para la acción principal: iniciar, pausar, grabar. */
 @Composable
 fun RoundAction(@DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, size: Dp = 84.dp,
-                primary: Boolean = true, enabled: Boolean = true, color: Color = MaterialTheme.colorScheme.primary,
+                primary: Boolean = true, enabled: Boolean = true, color: Color = accentFill,
                 onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
@@ -216,7 +216,7 @@ fun RoundAction(@DrawableRes icon: Int, description: String, modifier: Modifier 
     ) {
         Ico(icon, size = size * .42f, tint = when {
             !enabled -> scheme.onSurface.copy(alpha = .3f)
-            primary -> scheme.onPrimary
+            primary -> if (color == accentFill) onAccentFill else scheme.onPrimary
             else -> scheme.onSurface
         })
     }
@@ -233,12 +233,12 @@ fun <T> Picker(options: List<T>, selected: T, modifier: Modifier = Modifier, cen
             val on = option == selected
             Row(
                 Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(15.dp))
-                    .background(if (on) scheme.primary else scheme.surfaceContainerHigh)
+                    .background(if (on) accentFill else scheme.surfaceContainerHigh)
                     .selectable(on, role = Role.RadioButton) { onSelect(option) }
                     .padding(horizontal = 15.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                val ink = if (on) scheme.onPrimary else scheme.onSurface
+                val ink = if (on) onAccentFill else scheme.onSurface
                 icon?.let { Ico(it(option), size = 18.dp, tint = ink) }
                 Text(label(option), color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
@@ -400,7 +400,7 @@ fun KeyCap(label: String, kind: KeyKind, modifier: Modifier = Modifier, textSize
         KeyKind.NUMBER -> scheme.surfaceContainer to scheme.onSurface
         KeyKind.FUNCTION -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
         KeyKind.OPERATOR -> scheme.primaryContainer to scheme.onPrimaryContainer
-        KeyKind.EQUALS -> scheme.primary to scheme.onPrimary
+        KeyKind.EQUALS -> accentFill to onAccentFill
         KeyKind.CLEAR -> scheme.errorContainer to scheme.onErrorContainer
     }
     Box(

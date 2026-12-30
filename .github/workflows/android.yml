@@ -45,12 +45,10 @@ jobs:
       - name: Preparar firma fija
         env:
           CLAVE_APP: ${{ secrets.CLAVE_APP }}
-          CLAVE_APP_SECRETA: ${{ secrets.CLAVE_APP_SECRETA }}
         run: |
-          if [ -n "$CLAVE_APP" ] && [ -n "$CLAVE_APP_SECRETA" ]; then
+          if [ -n "$CLAVE_APP" ]; then
             echo "$CLAVE_APP" | base64 -d > "$RUNNER_TEMP/clave.keystore"
             echo "CLAVE_ARCHIVO=$RUNNER_TEMP/clave.keystore" >> "$GITHUB_ENV"
-            echo "CLAVE_SECRETA=$CLAVE_APP_SECRETA" >> "$GITHUB_ENV"
           else
             echo "::warning::Sin CLAVE_APP: este APK no podrá actualizar a otro instalado antes."
           fi
@@ -122,7 +120,7 @@ jobs:
         run: |
           D=$(find app/build/outputs/connected_android_test_additional_output -name '*.jpg' -printf '%h\n' -quit); ls "$D" | wc -l
           sudo apt-get install -y -q imagemagick > /dev/null
-          cd "$D" && montage *.jpg -tile 8x2 -geometry 300x+6+6 -quality 62 /tmp/hoja_%02d.jpg
+          cd "$D" && montage con_datos*.jpg LIGHT_flashlight.jpg LIGHT_notes.jpg LIGHT_pomodoro.jpg LIGHT_metronome.jpg LIGHT_decide.jpg LIGHT_tuner.jpg -tile 8x2 -geometry 300x+6+6 -quality 62 /tmp/hoja_%02d.jpg
           for f in /tmp/hoja_*.jpg; do echo "@@INICIO $(basename $f)"; base64 -w 4000 "$f"; echo "@@FIN"; done
       - name: Informes instrumentados
         if: always()
