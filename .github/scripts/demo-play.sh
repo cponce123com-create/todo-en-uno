@@ -7,32 +7,48 @@ adb shell pm grant pe.todoenuno.app android.permission.POST_NOTIFICATIONS || tru
 adb shell settings put system screen_off_timeout 600000
 adb shell am start -a android.intent.action.VIEW -d 'todoenuno://tool/recorder' -p pe.todoenuno.app
 sleep 5
+adb shell screenrecord --time-limit 32 /sdcard/recorder.mp4 &
+REC=$!
+sleep 2
 adb shell input tap 540 875
 sleep 5
 adb shell screencap -p /sdcard/recorder-active.png
 adb pull /sdcard/recorder-active.png demo-output/
 adb shell dumpsys activity services pe.todoenuno.app > demo-output/recorder-service.txt
-adb shell screenrecord --time-limit 25 /sdcard/recorder.mp4 &
-REC=$!
-sleep 3
 adb shell input keyevent 3
 sleep 3
 adb shell cmd statusbar expand-notifications
 sleep 6
 adb shell cmd statusbar collapse
 adb shell am start -a android.intent.action.VIEW -d 'todoenuno://tool/recorder' -p pe.todoenuno.app
-sleep 5
-adb shell input tap 540 875
+sleep 4
+adb shell input tap 650 875
 sleep 4
 wait "$REC" || true
 adb pull /sdcard/recorder.mp4 demo-output/
+python3 -c 'import wave,math,struct; f=wave.open("sample.wav","wb"); f.setparams((1,2,22050,0,"NONE","not compressed")); f.writeframes(b"".join(struct.pack("<h",int(1500*math.sin(2*math.pi*440*n/22050))) for n in range(22050*50))); f.close()'
+adb push sample.wav /sdcard/Download/Audio-de-prueba.wav
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Audio-de-prueba.wav
 adb shell am start -a android.intent.action.VIEW -d 'todoenuno://tool/audio' -p pe.todoenuno.app
 sleep 5
-adb shell screencap -p /sdcard/audio.png
-adb pull /sdcard/audio.png demo-output/
+adb shell screenrecord --time-limit 35 /sdcard/audio-demo.mp4 &
+PLAY=$!
+sleep 2
 adb shell input tap 540 860
-sleep 4
+sleep 5
+adb shell screencap -p /sdcard/picker-with-audio.png
+adb pull /sdcard/picker-with-audio.png demo-output/
 adb shell uiautomator dump /sdcard/picker.xml
 adb pull /sdcard/picker.xml demo-output/
-adb shell screencap -p /sdcard/picker.png
-adb pull /sdcard/picker.png demo-output/
+adb shell input tap 220 500
+sleep 6
+adb shell screencap -p /sdcard/player-after-select.png
+adb pull /sdcard/player-after-select.png demo-output/
+adb shell dumpsys activity services pe.todoenuno.app > demo-output/audio-service.txt
+adb shell input keyevent 3
+sleep 3
+adb shell cmd statusbar expand-notifications
+sleep 6
+adb shell cmd statusbar collapse
+wait "$PLAY" || true
+adb pull /sdcard/audio-demo.mp4 demo-output/
