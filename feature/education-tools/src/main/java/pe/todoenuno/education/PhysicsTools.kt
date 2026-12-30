@@ -1,28 +1,21 @@
 package pe.todoenuno.education
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import java.math.BigDecimal
 import java.math.MathContext
 
@@ -76,56 +69,30 @@ object PhysicsCatalog {
 
 @Composable
 fun PhysicsToolsScreen() {
+    val context=LocalContext.current
     var current by rememberSaveable{mutableStateOf("speed")}
     var a by rememberSaveable{mutableStateOf("100")}
     var b by rememberSaveable{mutableStateOf("10")}
-    val selected=PhysicsCatalog.formulas.first{it.id==current}
-    val result=runCatching {
-        PhysicsCatalog.solve(current,a.replace(',','.').toDouble(),b.replace(',','.').toDouble()).getOrThrow()
-    }.getOrNull()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Fórmulas básicas de física",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        Text("12 fórmulas con calculadora y explicación. Sistema Internacional (SI).",
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
-        PhysicsCatalog.formulas.forEach { formula ->
-            FilterChip(
-                selected=formula.id==current,
-                onClick={
-                    current=formula.id
-                    a="";b=""
-                },
-                label={Text(formula.title,style=MaterialTheme.typography.bodyMedium)},
-                modifier=Modifier.fillMaxWidth()
-            )
+    val formula=PhysicsCatalog.formulas.first{it.id==current}
+    // La frecuencia solo depende del período.
+    val single=current=="frequency"
+    val first=a.replace(',','.').toDoubleOrNull()
+    val second=if(single)1.0 else b.replace(',','.').toDoubleOrNull()
+    val result=if(first!=null && second!=null)PhysicsCatalog.solve(current,first,second) else null
+    ToolColumn {
+        Picker(PhysicsCatalog.formulas,formula,label={it.title}) {current=it.id;a="";b=""}
+        Panel(color=MaterialTheme.colorScheme.primaryContainer,padding=22.dp) {
+            val ink=MaterialTheme.colorScheme.onPrimaryContainer
+            Text(formula.expression,Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=MaterialTheme.typography.displaySmall,color=ink)
+            Text(formula.explanation,Modifier.fillMaxWidth(),textAlign=TextAlign.Center,color=ink)
         }
-        ElevatedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(selected.title,style=MaterialTheme.typography.titleLarge)
-                Text(selected.expression,style=MaterialTheme.typography.headlineMedium,
-                    color=MaterialTheme.colorScheme.primary)
-                Text(selected.explanation)
-                OutlinedTextField(
-                    value=a,onValueChange={a=it.take(25)},
-                    modifier=Modifier.fillMaxWidth(),label={Text(selected.variableA)},
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),
-                    singleLine=true
-                )
-                OutlinedTextField(
-                    value=b,onValueChange={b=it.take(25)},
-                    modifier=Modifier.fillMaxWidth(),label={Text(selected.variableB)},
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),
-                    singleLine=true
-                )
-                Text(
-                    if(result==null) "Introduce valores válidos."
-                    else "${selected.resultName}: ${BigDecimal.valueOf(result).round(MathContext(8)).stripTrailingZeros().toPlainString()} ${selected.unit}",
-                    style=MaterialTheme.typography.titleLarge,
-                    color=MaterialTheme.colorScheme.primary
-                )
-            }
+        Field(a,{a=it.take(20)},formula.variableA,keyboard=KeyboardType.Decimal)
+        if(!single)Field(b,{b=it.take(20)},formula.variableB,keyboard=KeyboardType.Decimal)
+        val shown=result?.getOrNull()?.let{BigDecimal.valueOf(it).round(MathContext(8)).stripTrailingZeros().toPlainString()}
+        Panel(onClick={shown?.let{context.copyText("Resultado",it)}}) {
+            Text(formula.resultName,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Readout(shown ?: "–",unit=formula.unit,size=34.sp)
         }
-        Text("Resultados educativos aproximados. Verifica hipótesis, unidades y convenciones antes de utilizarlos en trabajos profesionales.",
-            color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+        result?.exceptionOrNull()?.message?.let{Note(it,warning=true)}
     }
 }

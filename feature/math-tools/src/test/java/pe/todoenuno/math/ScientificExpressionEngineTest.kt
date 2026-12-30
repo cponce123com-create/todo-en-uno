@@ -28,6 +28,14 @@ class ScientificExpressionEngineTest {
         assertEquals(0.001,value("1E-3"),1e-12)
         assertEquals(0.2,value("20%"),1e-10)
     }
+    @Test fun porcentajeComoEnUnaCalculadoraDeBolsillo() {
+        assertEquals(220.0,value("200+10%"),1e-10)
+        assertEquals(180.0,value("200−10%"),1e-10)
+        assertEquals(20.0,value("200×10%"),1e-10)
+        assertEquals(200.2,value("200+2×10%"),1e-10)
+        assertEquals(236.0,value("(100+100)+18%"),1e-10)
+        assertEquals(0.0,value("sin(180)"),0.0)
+    }
     @Test fun validacionYSeguridad() {
         for (invalid in listOf("5/0","sqrt(-1)","log(0)","tan(90)","(-2)!","(2+3","abc(2)","")) {
             assertTrue("No rechazó $invalid",ScientificExpressionEngine.evaluate(invalid).isFailure)

@@ -1,25 +1,17 @@
 package pe.todoenuno.sensor
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import pe.todoenuno.design.*
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -167,69 +153,37 @@ fun FlashlightScreen() {
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement=Arrangement.Center,
-        horizontalAlignment=Alignment.CenterHorizontally) {
-        Text("🔦",fontSize=90.sp)
-        Text("Linterna avanzada",style=MaterialTheme.typography.headlineMedium,
-            fontWeight=FontWeight.Bold)
-        Text(
-            if(flashId==null)"No hay flash compatible"
-            else if(mode!=TorchMode.NORMAL)"Modo ${mode.title} activo"
-            else if(enabled)"Encendida" else "Apagada",
-            modifier=Modifier.padding(vertical=20.dp)
-        )
-        Button(
-            enabled=flashId!=null && mode==TorchMode.NORMAL,
-            onClick={switch(!enabled)}
-        ) {Text(if(enabled)"Apagar" else "Encender")}
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            TorchMode.entries.forEach { option ->
-                FilterChip(
-                    enabled=flashId!=null,
-                    selected=mode==option,
-                    onClick={
-                        if(option==TorchMode.NORMAL) {
-                            mode=TorchMode.NORMAL
-                            if(enabled)switch(false)
-                        }else {
-                            if(enabled)switch(false)
-                            mode=if(mode==option)TorchMode.NORMAL else option
-                        }
-                    },
-                    label={Text(option.title)}
-                )
-            }
+    val on=enabled || mode!=TorchMode.NORMAL
+    ToolColumn(centered=true,spacing=20.dp) {
+        RoundAction(Ph.flashlight,if(on)"Apagar" else "Encender",size=208.dp,enabled=flashId!=null,
+            primary=on,color=Tone.AMBER.from) {
+            if(mode!=TorchMode.NORMAL)mode=TorchMode.NORMAL else switch(!enabled)
         }
-        if(Build.VERSION.SDK_INT>=33 && maxStrength>1 && mode==TorchMode.NORMAL) {
-            Text("Brillo del flash: ${strength.toInt()} / $maxStrength")
+        Text(when {
+            flashId==null->"Este teléfono no tiene flash"
+            mode!=TorchMode.NORMAL->"Modo ${mode.title}"
+            enabled->"Encendida"
+            else->"Toca para encender"
+        },style=MaterialTheme.typography.titleLarge)
+        if(flashId!=null)Picker(TorchMode.entries,mode,centered=true,label={it.title}) { option ->
+            if(enabled)switch(false)
+            mode=option
+        }
+        if(Build.VERSION.SDK_INT>=33 && maxStrength>1 && mode==TorchMode.NORMAL) Panel {
+            Text("Intensidad",style=MaterialTheme.typography.titleMedium)
             Slider(
                 value=strength,
                 onValueChange={strength=it.coerceIn(1f,maxStrength.toFloat())},
                 valueRange=1f..maxStrength.toFloat(),
-                steps=(maxStrength-2).coerceAtLeast(0),
                 onValueChangeFinished={if(enabled)switch(true)}
             )
         }
-        if (mode == TorchMode.NORMAL) {
-            Text("Apagado automático", style=MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf(0, 1, 5, 10).forEach { minutes ->
-                    FilterChip(selected=autoOffMinutes==minutes,
-                        onClick={autoOffMinutes=minutes},
-                        label={Text(if(minutes==0) "Sin temporizador" else "$minutes min")})
-                }
-            }
+        if(flashId!=null && mode==TorchMode.NORMAL) Panel {
+            Text("Apagado automático",style=MaterialTheme.typography.titleMedium)
+            Picker(listOf(0,1,5,10),autoOffMinutes,label={if(it==0)"No" else "$it min"}){autoOffMinutes=it}
         }
-        error?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-        Text(
-            "SOS es una señal luminosa, no una llamada de emergencia. El estrobo parpadea a 2 Hz " +
-                "y puede resultar molesto para personas fotosensibles. No apuntar a ojos ni utilizar al conducir.",
-            style=MaterialTheme.typography.bodySmall,
-            color=MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier=Modifier.padding(top=18.dp)
-        )
+        error?.let {Note(it,warning=true)}
+        if(mode==TorchMode.STROBE)Note("El parpadeo puede afectar a personas fotosensibles.",warning=true)
+        if(mode==TorchMode.SOS)Note("Es una señal de luz. No llama a emergencias.")
     }
 }

@@ -93,6 +93,10 @@ internal object QuakeAlerts {
         } finally { connection.disconnect() }
     }
 
+    /** Los identificadores nuevos van primero: si se cortaran, el mismo sismo avisaría una y otra vez. */
+    fun remember(seen: Set<String>, events: List<QuakeReport>): Set<String> =
+        HashSet((events.map { it.eventId } + seen).distinct().take(500))
+
     fun decodeUsgs(text: String): List<QuakeReport> {
         val features = JSONObject(text).optJSONArray("features") ?: return emptyList()
         return (0 until features.length()).mapNotNull { index ->
@@ -143,7 +147,7 @@ class QuakeAlertWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val now = System.currentTimeMillis()
             events.filter { it.eventId !in seen && (it.magnitude ?: 0.0) >= min && (it.eventTimeMillis ?: 0L) >= now - 3_600_000L }
                 .forEach { QuakeAlerts.notify(applicationContext, it) }
-            prefs.edit().putStringSet("seen", HashSet((seen + events.map { it.eventId }).toList().take(500))).apply()
+            prefs.edit().putStringSet("seen", QuakeAlerts.remember(seen, events)).apply()
             Result.success()
         } catch (_: Exception) { Result.retry() }
     }

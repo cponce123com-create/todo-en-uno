@@ -42,8 +42,20 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --version
-      - name: Pruebas globales, Lint y compilación de APKs
-        run: ./gradlew :core:catalog:test testDebugUnitTest lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
+      - name: Preparar firma fija
+        env:
+          CLAVE_APP: ${{ secrets.CLAVE_APP }}
+        run: |
+          if [ -n "$CLAVE_APP" ]; then
+            echo "$CLAVE_APP" | base64 -d > "$RUNNER_TEMP/clave.keystore"
+            echo "CLAVE_ARCHIVO=$RUNNER_TEMP/clave.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin CLAVE_APP: este APK no podrá actualizar a otro instalado antes."
+          fi
+      - name: Compilar
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue
+      - name: Pruebas y Lint
+        run: ./gradlew :core:catalog:test testDebugUnitTest lintDebug --no-daemon --continue
       - name: Conservar informes Lint y JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -111,5 +123,6 @@ jobs:
           path: |
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
+            app/build/outputs/connected_android_test_additional_output/**
           if-no-files-found: ignore
           retention-days: 14

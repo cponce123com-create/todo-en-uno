@@ -1,5 +1,21 @@
 package pe.todoenuno.camera
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -13,30 +29,6 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
@@ -112,47 +104,40 @@ fun CameraLaserLevelScreen() {
         }
     }
     val adjusted=roll-reference
-    val aligned=abs(adjusted)<1.5f
-    Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Nivel láser sobre cámara",style=MaterialTheme.typography.titleLarge)
-        Text(
-            "Inclinación: ${"%.1f".format(java.util.Locale.ROOT,adjusted)}° · " +
-                if(aligned)"Alineado" else "Ajustar orientación",
-            color=if(aligned)MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface
-        )
-        if(!granted) {
-            Button(onClick={launch.launch(Manifest.permission.CAMERA)}){
-                Text("Autorizar cámara")
+    val aligned=abs(adjusted)<1f
+    if(!granted) {
+        ToolColumn(centered=true) {
+            PermissionCard(Ph.camera,"La cámara muestra lo que quieres alinear, por ejemplo un cuadro. No toma fotos.","Permitir cámara") {
+                launch.launch(Manifest.permission.CAMERA)
             }
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            if(granted) androidx.compose.ui.viewinterop.AndroidView(
-                factory={previewView},modifier=Modifier.fillMaxSize()
-            )
+        return
+    }
+    KeepScreenOn()
+    Column(Modifier.fillMaxSize().padding(horizontal=16.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(28.dp)).background(Color.Black)) {
+            androidx.compose.ui.viewinterop.AndroidView(factory={previewView},modifier=Modifier.fillMaxSize())
             Canvas(Modifier.fillMaxSize()){
-                val color=if(aligned)Color(0xFF72FF89) else Color(0xFFFFC64D)
+                val color=if(aligned)Color(0xFF6BFFA0) else Color(0xFFFFCB45)
                 val middle=size.height/2
                 val tilt=tan(Math.toRadians(adjusted.coerceIn(-60f,60f).toDouble())).toFloat()
                 val raise=(size.width*tilt/2).coerceIn(-size.height/3,size.height/3)
-                drawLine(Color.Black.copy(alpha=0.65f),
-                    Offset(0f,middle+raise),Offset(size.width,middle-raise),strokeWidth=10f)
-                drawLine(color,Offset(0f,middle+raise),
-                    Offset(size.width,middle-raise),strokeWidth=4f)
-                drawLine(color.copy(alpha=0.75f),
-                    Offset(size.width/2,0f),Offset(size.width/2,size.height),strokeWidth=2f)
-                drawCircle(color,radius=15f,center=center)
-                drawCircle(Color.Black,radius=6f,center=center)
+                val lean=(size.height*tilt/2).coerceIn(-size.width/2,size.width/2)
+                val a=Offset(0f,middle-raise)
+                val b=Offset(size.width,middle+raise)
+                drawLine(Color.Black.copy(alpha=.5f),a,b,strokeWidth=4.dp.toPx())
+                drawLine(color,a,b,strokeWidth=2.dp.toPx())
+                drawLine(color.copy(alpha=.7f),Offset(size.width/2+lean,0f),Offset(size.width/2-lean,size.height),strokeWidth=1.dp.toPx())
             }
+            Readout("%.1f°".format(java.util.Locale.ROOT,abs(adjusted)),Modifier.align(Alignment.TopCenter).padding(16.dp),
+                size=38.sp,color=if(aligned)Color(0xFF6BFFA0) else Color.White)
         }
-        Button(onClick={reference=roll},enabled=sensor!=null){
-            Text("Calibrar tomando la posición actual como cero")
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            SoftButton("Usar como cero",Modifier.weight(1f),Ph.target,enabled=sensor!=null){reference=roll}
+            if(reference!=0f)SoftButton("Restablecer",Modifier.weight(1f),Ph.arrowCounterClockwise){reference=0f}
         }
-        if(sensor==null)Text("No hay sensor de gravedad/acelerómetro disponible.",
-            color=MaterialTheme.colorScheme.error)
-        error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
-        Text("La retícula se superpone a la imagen; no emite un láser físico ni mide distancias. Verifica con un nivel calibrado.",
-            style=MaterialTheme.typography.bodySmall,
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(sensor==null)Note("Este teléfono no tiene el sensor necesario.",warning=true)
+        error?.let{Note(it,warning=true)}
+        Note("Las líneas siguen la horizontal real aunque gires el teléfono.")
     }
 }

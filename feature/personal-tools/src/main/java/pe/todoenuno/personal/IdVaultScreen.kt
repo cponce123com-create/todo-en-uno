@@ -1,5 +1,22 @@
 package pe.todoenuno.personal
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
+import androidx.compose.ui.layout.ContentScale
 import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -10,34 +27,6 @@ import android.security.keystore.KeyProperties
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -241,51 +230,48 @@ fun IdVaultScreen() {
             }
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Text("Bóveda de DNI",style=MaterialTheme.typography.headlineSmall,
-            fontWeight=FontWeight.Bold)
-        Text("Frente y reverso del DNI. Guardado privado con cifrado AES-GCM y sin copias en la nube.",
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
+    var deleting by remember{mutableStateOf(false)}
+    ToolColumn {
         if(!secure){
-            Text("Primero configura PIN, patrón o contraseña de bloqueo del teléfono para habilitar esta función.",
-                color=MaterialTheme.colorScheme.error)
+            PermissionCard(Ph.lockKey,"Para guardar tu DNI, primero activa un PIN, patrón o huella en tu teléfono.","Abrir ajustes") {
+                context.launch(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+            }
         } else if(!unlocked) {
-            Button(onClick={
+            PermissionCard(Ph.identificationCard,"Fotos de tu DNI, cifradas y solo en este teléfono. Desbloquéalas con tu huella o PIN.","Desbloquear") {
+                @Suppress("DEPRECATION")
                 val intent=keyguard.createConfirmDeviceCredentialIntent(
-                    "Verificar identidad","Desbloquea el teléfono para acceder a tu DNI")
+                    "Verificar identidad","Desbloquea el teléfono para ver tu DNI")
                 if(intent!=null)verify.launch(intent)
                 else status="No se pudo iniciar la verificación del dispositivo."
-            }) {Text("Desbloquear bóveda")}
+            }
         } else {
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(enabled=!importing,onClick={show("front")}){Text("Frente")}
-                Button(enabled=!importing,onClick={show("back")}){Text("Reverso")}
-                TextButton(onClick={lock()}){Text("Bloquear")}
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Picker(listOf("front","back"),selected,Modifier.weight(1f),label={if(it=="front")"Frente" else "Reverso"}) {
+                    if(!importing)show(it)
+                }
+                IconAction(Ph.lockKey,"Bloquear",filled=true){lock()}
             }
-            Card(Modifier.fillMaxWidth()){
+            Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),contentAlignment=Alignment.Center) {
                 val current=bitmap
-                if(current!=null && !current.isRecycled) {
-                    Image(bitmap=current.asImageBitmap(),contentDescription="Foto del DNI",
-                        contentScale=ContentScale.Fit,
-                        modifier=Modifier.fillMaxWidth().height(270.dp))
-                } else Text("No hay vista previa.",Modifier.padding(20.dp))
+                if(current!=null && !current.isRecycled) Image(current.asImageBitmap(),"Foto del DNI",
+                    Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                else Ico(Ph.identificationCard,size=64.dp,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(enabled=!importing,onClick={importSide=selected;pick.launch("image/*")}) {
-                Text("Elegir foto de ${if(selected=="front")"frente" else "reverso"}")
+            val saved=if(selected=="front")front else back
+            MainButton(when{importing->"Guardando…";saved->"Cambiar foto";else->"Elegir foto"},Modifier.fillMaxWidth(),Ph.image,enabled=!importing) {
+                importSide=selected;pick.launch("image/*")
             }
-            TextButton(enabled=!importing,onClick={
-                vault.delete(selected)
-                front=vault.exists("front")
-                back=vault.exists("back")
-                lock()
-                status="Imagen eliminada."
-            }) {Text("Eliminar foto seleccionada")}
+            if(saved)SoftButton("Borrar esta foto",Modifier.fillMaxWidth(),Ph.trash,enabled=!importing){deleting=true}
         }
-        Text("Guardado: frente ${if(front)"sí" else "no"} · reverso ${if(back)"sí" else "no"}")
-        if(status.isNotBlank())Text(status,color=MaterialTheme.colorScheme.primary)
-        Text("El contenido se borra al desinstalar la app o al eliminar sus datos. Una fotografía no reemplaza el DNI físico. El sistema o un dispositivo comprometido podrían afectar la privacidad.",
-            style=MaterialTheme.typography.bodySmall,
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(status.isNotBlank())Note(status)
+        Note("Si desinstalas la app se borran, y no se incluyen en la copia de seguridad. La foto no reemplaza al DNI físico.")
     }
+    if(deleting)AlertDialog({deleting=false},{
+        TextButton({
+            vault.delete(selected)
+            front=vault.exists("front");back=vault.exists("back")
+            bitmap=null;deleting=false;status="Foto borrada."
+        }){Text("Borrar",color=MaterialTheme.colorScheme.error)}
+    },dismissButton={TextButton({deleting=false}){Text("Cancelar")}},title={Text("¿Borrar esta foto?")})
 }

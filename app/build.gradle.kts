@@ -14,11 +14,22 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 9
-        versionName = "0.8.1"
+        versionCode = 10
+        versionName = "1.0.0"
+    }
+
+    // Con el secreto CLAVE_APP todas las compilaciones comparten firma y se actualizan sin desinstalar.
+    // Lo que protege la firma es el archivo, que nunca está en el repositorio; la contraseña no es secreta.
+    val keyFile = System.getenv("CLAVE_ARCHIVO")?.takeIf { it.isNotBlank() && file(it).exists() }
+    if (keyFile != null) signingConfigs.create("fija") {
+        storeFile = file(keyFile)
+        storePassword = "todoenuno"
+        keyAlias = "todoenuno"
+        keyPassword = "todoenuno"
     }
 
     buildTypes {
+        debug { if (keyFile != null) signingConfig = signingConfigs.getByName("fija") }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -30,7 +41,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 kotlin {
@@ -41,6 +52,10 @@ kotlin {
 
 dependencies {
     implementation(project(":core:catalog"))
+    implementation(project(":core:design"))
+    implementation(project(":core:alerts"))
+    implementation(project(":feature:daily-tools"))
+    implementation(libs.core.ktx)
     implementation(project(":feature:utilities"))
     implementation(project(":feature:math-tools"))
     implementation(project(":feature:education-tools"))

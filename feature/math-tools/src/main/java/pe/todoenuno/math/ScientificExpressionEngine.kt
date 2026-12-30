@@ -32,6 +32,8 @@ object ScientificExpressionEngine {
 
     private class Parser(private val input: String, private val angle: AngleUnit) {
         private var i = 0
+        /** El último término fue un porcentaje solo («+ 10 %»): se aplica sobre lo acumulado. */
+        private var percentTerm = false
 
         fun parse(): Double {
             val value = sum()
@@ -48,14 +50,16 @@ object ScientificExpressionEngine {
         private fun sum(): Double {
             var x = product()
             while (true) x = when {
-                consume('+') -> finite(x + product())
-                consume('-') || consume('−') -> finite(x - product())
+                consume('+') -> product().let { finite(if (percentTerm) x + x * it else x + it) }
+                consume('-') || consume('−') -> product().let { finite(if (percentTerm) x - x * it else x - it) }
                 else -> return x
             }
         }
         private fun product(): Double {
             var x = unary()
+            var alone = percentTerm
             while (true) {
+                val before = i
                 x = when {
                     consume('×') || consume('*') -> finite(x * unary())
                     consume('÷') || consume('/') -> {
@@ -64,8 +68,9 @@ object ScientificExpressionEngine {
                         finite(x / divisor)
                     }
                     implicitNext() -> finite(x * unary())
-                    else -> return x
+                    else -> { percentTerm = alone; return x }
                 }
+                if (i != before) alone = false
             }
         }
         private fun implicitNext(): Boolean {
@@ -82,13 +87,15 @@ object ScientificExpressionEngine {
         }
         private fun power(): Double {
             val base = postfix()
-            return if (consume('^')) finite(base.pow(unary())) else base
+            if (!consume('^')) return base
+            return finite(base.pow(unary())).also { percentTerm = false }
         }
         private fun postfix(): Double {
             var x = primary()
+            percentTerm = false
             while (true) x = when {
-                consume('!') -> factorial(x)
-                consume('%') -> x / 100.0
+                consume('!') -> { percentTerm = false; factorial(x) }
+                consume('%') -> { percentTerm = true; x / 100.0 }
                 else -> return x
             }
         }
@@ -126,21 +133,21 @@ object ScientificExpressionEngine {
                 else break
             }
             require(digits > 0) { "Número incompleto." }
-            if (i < input.length && (input[i] == 'E' || input[i] == 'e')) {
+            if (i < input.length && input[i] == 'E') {
                 val at = i + 1
-                val digitIndex = if (at < input.length && input[at] in "+-") at + 1 else at
+                val digitIndex = if (at < input.length && input[at] in "+-−") at + 1 else at
                 if (digitIndex < input.length && input[digitIndex].isDigit()) {
                     i = digitIndex
                     while (i < input.length && input[i].isDigit()) i++
                 }
             }
-            return finite(input.substring(from, i).toDouble())
+            return finite(input.substring(from, i).replace('−', '-').toDouble())
         }
         private fun function(name: String, x: Double): Double {
             val radians = if (angle == AngleUnit.DEG) Math.toRadians(x) else x
             val result = when (name) {
-                "sin" -> sin(radians)
-                "cos" -> cos(radians)
+                "sin" -> sin(radians).snap()
+                "cos" -> cos(radians).snap()
                 "tan" -> {
                     require(abs(cos(radians)) > 1e-12) { "Tangente indefinida." }
                     tan(radians)
@@ -178,6 +185,8 @@ object ScientificExpressionEngine {
             }
             return finite(result)
         }
+        /** sin(180°) es cero, no 1,2E-16. */
+        private fun Double.snap() = if (abs(this) < 1e-15) 0.0 else this
         private fun factorial(x: Double): Double {
             require(x >= 0.0 && x <= 170.0 && x == floor(x)) {
                 "Factorial: utiliza enteros entre 0 y 170."

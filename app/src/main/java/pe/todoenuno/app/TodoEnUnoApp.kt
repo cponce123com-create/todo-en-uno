@@ -1,460 +1,242 @@
 package pe.todoenuno.app
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.navDeepLink
-import androidx.navigation.toRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import pe.todoenuno.catalog.CatalogMode
 import pe.todoenuno.catalog.ToolCatalog
 import pe.todoenuno.catalog.ToolCategory
 import pe.todoenuno.catalog.ToolDefinition
 import pe.todoenuno.catalog.ToolFilters
 
-private data class BottomTab(val name: String, val symbol: String, val route: Any)
-private val bottomTabs = listOf(
-    BottomTab("Inicio", "⌂", HomeRoute),
-    BottomTab("Herramientas", "▦", AllToolsRoute),
-    BottomTab("Favoritos", "★", FavoritesRoute),
-    BottomTab("Ajustes", "⚙", SettingsRoute),
-)
+private enum class Tab(val title: String, val icon: Int, val active: Int, val tag: String, val route: Any) {
+    HOME("Inicio", Ph.house, Ph.houseFill, "tab_home", HomeRoute),
+    ALL("Herramientas", Ph.squaresFour, Ph.squaresFourFill, "tab_all", AllToolsRoute),
+    FAVORITES("Favoritos", Ph.star, Ph.starFill, "tab_favorites", FavoritesRoute),
+    SETTINGS("Ajustes", Ph.gearSix, Ph.gearSixFill, "tab_settings", SettingsRoute);
+
+    fun matches(destination: NavDestination?): Boolean = when (this) {
+        HOME -> destination?.hasRoute<HomeRoute>()
+        ALL -> destination?.hasRoute<AllToolsRoute>()
+        FAVORITES -> destination?.hasRoute<FavoritesRoute>()
+        SETTINGS -> destination?.hasRoute<SettingsRoute>()
+    } == true
+}
 
 @Composable
-fun TodoEnUnoApp() {
+fun TodoEnUnoApp(requested: String? = null, onRequestHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val factory = remember(context) { HomeViewModel.factory(context.applicationContext) }
     val model: HomeViewModel = viewModel(factory = factory)
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    val destination = entry?.destination
-    val onRoot = destination.isRootDestination()
-
-    Scaffold(
-        bottomBar = {
-            if (onRoot) {
-                NavigationBar {
-                    bottomTabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = when (tab.route) {
-                                HomeRoute -> destination?.hasRoute<HomeRoute>() == true
-                                AllToolsRoute -> destination?.hasRoute<AllToolsRoute>() == true
-                                FavoritesRoute -> destination?.hasRoute<FavoritesRoute>() == true
-                                else -> destination?.hasRoute<SettingsRoute>() == true
-                            },
-                            onClick = {
-                                model.clearSearch()
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Text(tab.symbol, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {}) },
-                            label = { Text(tab.name) },
-                            modifier = Modifier.semantics { contentDescription = tab.name }
-                                .testTag(when (tab.route) {
-                                    HomeRoute -> "tab_home"
-                                    AllToolsRoute -> "tab_all"
-                                    FavoritesRoute -> "tab_favorites"
-                                    else -> "tab_settings"
-                                })
-                        )
-                    }
-                }
+    val current = Tab.entries.firstOrNull { it.matches(entry?.destination) }
+    fun open(id: String) {
+        HomePrefs.opened(context, id)
+        nav.navigate(ToolRoute(id)) { launchSingleTop = true }
+    }
+    fun go(tab: Tab) = nav.navigate(tab.route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+    LaunchedEffect(requested) {
+        if (requested != null) {
+            nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
+            open(requested)
+            onRequestHandled()
+        }
+    }
+    Scaffold(bottomBar = {
+        if (current != null) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+            Tab.entries.forEach { tab ->
+                val on = tab == current
+                NavigationBarItem(on, {
+                    model.clearSearch()
+                    if (tab == Tab.ALL) model.onCategorySelected("Todas")
+                    go(tab)
+                }, { Ico(if (on) tab.active else tab.icon, size = 25.dp, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    Modifier.testTag(tab.tag), label = { Text(tab.title) },
+                    colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface))
             }
         }
-    ) { padding ->
-        NavHost(
-            navController = nav,
-            startDestination = HomeRoute,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
+    }) { padding ->
+        NavHost(nav, HomeRoute, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            enterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 12 } }, exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(200)) }, popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { it / 12 } }) {
             composable<HomeRoute> {
-                HomeDashboard(
-                    model=model,
-                    onOpen={nav.navigate(ToolRoute(it))},
-                    onAll={nav.navigate(AllToolsRoute)},
-                    onCategories={nav.navigate(CategoriesRoute)}
-                )
+                HomeScreen(model, ::open) { category -> model.clearSearch(); model.onCategorySelected(category.name); go(Tab.ALL) }
             }
-            composable<CategoriesRoute> {
-                CategoryExploreScreen(
-                    model=model,
-                    onBack={nav.popBackStack()},
-                    onSelect={ category ->
-                        model.onCategorySelected(category.name)
-                        nav.navigate(AllToolsRoute)
-                    }
-                )
+            composable<AllToolsRoute> { CatalogScreen(CatalogMode.ALL, model, ::open) }
+            composable<FavoritesRoute> { CatalogScreen(CatalogMode.FAVORITES, model, ::open) }
+            composable<SettingsRoute> { SettingsScreen() }
+            composable<ToolRoute> { back ->
+                val id = back.toRoute<ToolRoute>().id
+                ToolDetail(id, model, { nav.popBackStack() }) { nav.navigate(ToolGuideRoute(id)) }
             }
-            composable<AllToolsRoute> {
-                CatalogScreen(CatalogMode.ALL, model) { nav.navigate(ToolRoute(it)) }
-            }
-            composable<FavoritesRoute> {
-                CatalogScreen(CatalogMode.FAVORITES, model) { nav.navigate(ToolRoute(it)) }
-            }
-            composable<SettingsRoute> { SettingsPanel() }
-            composable<ToolRoute>(
-                deepLinks = listOf(navDeepLink<ToolRoute>(basePath = "todoenuno://tool"))
-            ) { backStackEntry ->
-                val id = backStackEntry.toRoute<ToolRoute>().id
-                ToolDetail(
-                    id = id,
-                    onBack = { nav.popBackStack() },
-                    onInfo = { nav.navigate(ToolGuideRoute(id)) }
-                )
-            }
-            composable<ToolGuideRoute> { backStackEntry ->
-                val id = backStackEntry.toRoute<ToolGuideRoute>().id
-                ToolGuideScreen(id = id, onBack = { nav.popBackStack() })
-            }
+            composable<ToolGuideRoute> { back -> ToolGuide(back.toRoute<ToolGuideRoute>().id) { nav.popBackStack() } }
         }
     }
 }
-
-private fun NavDestination?.isRootDestination(): Boolean =
-    this?.hasRoute<HomeRoute>() == true ||
-        this?.hasRoute<AllToolsRoute>() == true ||
-        this?.hasRoute<FavoritesRoute>() == true ||
-        this?.hasRoute<SettingsRoute>() == true
 
 @Composable
 private fun CatalogScreen(mode: CatalogMode, model: HomeViewModel, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("dashboard", Context.MODE_PRIVATE) }
     val favorites by model.favorites.collectAsState()
     val query by model.query.collectAsState()
     val category by model.category.collectAsState()
+    var asList by remember { mutableStateOf(prefs.getBoolean("catalog_list", false)) }
     val tools = ToolFilters.visible(ToolCatalog.tools, mode, query, category, favorites)
-    var gridMode by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-
-    LazyVerticalGrid(
-        columns=GridCells.Adaptive(minSize=150.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (mode == CatalogMode.HOME) item(span={GridItemSpan(maxLineSpan)}) { WelcomeHeader() }
-        item(span={GridItemSpan(maxLineSpan)}) {
-            Text(
-                when (mode) {
-                    CatalogMode.HOME -> "Encuentra lo que necesitas"
-                    CatalogMode.ALL -> "Todas las herramientas"
-                    CatalogMode.FAVORITES -> "Tus favoritas"
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        item(span={GridItemSpan(maxLineSpan)}) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = model::onQueryChanged,
-                modifier = Modifier.fillMaxWidth().testTag("tool_search"),
-                singleLine = true,
-                label = { Text("Buscar una herramienta") },
-                placeholder = { Text("Ej. kilómetros, linterna...") },
-                trailingIcon={if(query.isNotEmpty()) androidx.compose.material3.IconButton(onClick=model::clearSearch) {
-                    Text("×",modifier=Modifier.semantics { contentDescription="Limpiar búsqueda" })
-                }},
-                shape = RoundedCornerShape(18.dp)
-            )
-        }
-        if (mode != CatalogMode.HOME) item(span={GridItemSpan(maxLineSpan)}) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                androidx.compose.material3.FilterChip(
-                    selected=gridMode,onClick={gridMode=true},
-                    label={Text("▦ Cuadrícula")}
-                )
-                androidx.compose.material3.FilterChip(
-                    selected=!gridMode,onClick={gridMode=false},
-                    label={Text("☷ Lista")}
-                )
-            }
-        }
-        if (mode == CatalogMode.ALL) item(span={GridItemSpan(maxLineSpan)}) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = category == "Todas",
-                    onClick = { model.onCategorySelected("Todas") },
-                    label = { Text("Todas") }
-                )
-                ToolCategory.entries.forEach { item ->
-                    FilterChip(
-                        selected = category == item.name,
-                        onClick = { model.onCategorySelected(item.name) },
-                        label = { Text(item.title) }
-                    )
+    val grouped = mode == CatalogMode.ALL && category == "Todas" && query.isBlank()
+    val star: @Composable (ToolDefinition) -> Unit = { tool -> FavoriteStar(tool, tool.id in favorites) { model.toggleFavorite(tool.id) } }
+    LazyVerticalGrid(GridCells.Adaptive(if (asList) 320.dp else 104.dp), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+        item(span = full) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (mode == CatalogMode.ALL) "Herramientas" else "Favoritos", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                IconAction(if (asList) Ph.squaresFour else Ph.list, if (asList) "Ver en cuadrícula" else "Ver en lista", filled = true) {
+                    asList = !asList; prefs.edit().putBoolean("catalog_list", asList).apply()
                 }
             }
         }
-        if (tools.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) {
-            Text(
-                if (mode == CatalogMode.FAVORITES) "Aún no tienes herramientas favoritas o no coinciden con tu búsqueda."
-                else "No encontramos herramientas con esa búsqueda.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 28.dp)
-            )
+        if (mode == CatalogMode.ALL || favorites.size > 6) item(span = full) { SearchField(query, model::onQueryChanged, model::clearSearch) }
+        if (mode == CatalogMode.ALL) item(span = full) {
+            Picker(listOf<ToolCategory?>(null) + ToolCategory.entries, ToolCategory.entries.firstOrNull { it.name == category },
+                label = { it?.title ?: "Todas" }, icon = { it?.let(ToolVisuals::icon) ?: Ph.squaresFour }) { model.onCategorySelected(it?.name ?: "Todas") }
         }
-        if (mode != CatalogMode.HOME && !gridMode) {
-            items(tools, key = { it.id }, span={GridItemSpan(maxLineSpan)}) { tool ->
-                ToolCatalogCard(tool, tool.id in favorites, { open(tool.id) }) {
-                    model.toggleFavorite(tool.id)
-                }
-            }
-        } else {
-            items(tools, key = { it.id }) { tool ->
-                ToolTile(
-                    modifier = Modifier.fillMaxWidth(), tool=tool, favorite=tool.id in favorites,
-                    open={open(tool.id)}, toggle={model.toggleFavorite(tool.id)}
-                )
-            }
-            if (mode == CatalogMode.HOME && query.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {
-                Text(
-                    "Desliza a Herramientas para explorar el catálogo completo.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+        if (tools.isEmpty()) item(span = full) {
+            if (mode == CatalogMode.FAVORITES && favorites.isEmpty()) EmptyState(Ph.star, "Aún no tienes favoritos", "Toca la estrella de cualquier herramienta para verla aquí.")
+            else EmptyState(Ph.magnifyingGlass, "Nada coincide con tu búsqueda")
         }
+        fun tiles(list: List<ToolDefinition>) = items(list, key = { it.id }) { tool ->
+            if (asList) ToolRow(tool, Modifier.testTag("tool_${tool.id}"), { star(tool) }) { open(tool.id) }
+            else ToolTile(tool, { star(tool) }) { open(tool.id) }
+        }
+        if (grouped) ToolCategory.entries.forEach { group ->
+            item(key = "h_${group.name}", span = full) { SectionTitle(group.title, Modifier.padding(top = 10.dp)) }
+            tiles(tools.filter { it.category == group })
+        } else tiles(tools)
     }
 }
 
 @Composable
-private fun ToolDetail(id: String, onBack: () -> Unit, onInfo: () -> Unit) {
+private fun ToolTile(tool: ToolDefinition, star: @Composable () -> Unit, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(Modifier.fillMaxWidth().height(134.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).clickable(onClick = onClick)
+        .semantics { contentDescription = "${tool.title}: ${tool.description}" }.testTag("tool_${tool.id}")) {
+        Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 20.dp, bottom = 8.dp), Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally) {
+            ToolIcon(tool, size = 54.dp)
+            Text(tool.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.align(Alignment.TopEnd)) { star() }
+    }
+}
+
+@Composable
+private fun FavoriteStar(tool: ToolDefinition, on: Boolean, toggle: () -> Unit) {
+    IconAction(if (on) Ph.starFill else Ph.star, if (on) "Quitar ${tool.title} de favoritos" else "Añadir ${tool.title} a favoritos",
+        Modifier.testTag("favorite_${tool.id}"), tint = if (on) Tone.AMBER.to else MaterialTheme.colorScheme.outline, onClick = toggle)
+}
+
+@Composable
+private fun ToolDetail(id: String, model: HomeViewModel, onClose: () -> Unit, onInfo: () -> Unit) {
     val tool = ToolCatalog.find(id)
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val favorites by model.favorites.collectAsState()
     val isGame = ToolRouting.domain(id) == ToolDomain.GAMES
+    // La flecha hace lo mismo que «atrás»: primero cierra lo que esté abierto dentro de la herramienta.
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     DisposableEffect(activity, isGame) {
         val previous = activity?.requestedOrientation
         if (isGame) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        onDispose {
-            if (isGame && previous != null) activity?.requestedOrientation = previous
-        }
+        onDispose { if (isGame && previous != null) activity?.requestedOrientation = previous }
     }
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("‹ Volver") }
-            Text(
-                tool?.title ?: "Herramienta no encontrada",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).padding(start = 5.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (tool != null) TextButton(onClick = onInfo) { Text("Información") }
+    if (tool == null) {
+        Column(Modifier.fillMaxSize()) {
+            IconAction(Ph.arrowLeft, "Volver", onClick = onClose)
+            EmptyState(Ph.magnifyingGlass, "Esta herramienta no existe")
         }
-        HorizontalDivider()
-        if (tool == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Esta herramienta no existe o aún no está disponible.")
+        return
+    }
+    ToneTheme(ToolVisuals.tone(tool)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = if (isGame) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Ph.arrowLeft, "Volver") { back?.onBackPressed() ?: onClose() }
+                Text(tool.title, Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FavoriteStar(tool, tool.id in favorites) { model.toggleFavorite(tool.id) }
+                IconAction(Ph.info, "Información", tint = MaterialTheme.colorScheme.onSurfaceVariant, onClick = onInfo)
             }
-        } else {
-            Box(Modifier.fillMaxSize()) {
-                AppToolRenderer(id)
+            Box(Modifier.fillMaxSize()) { AppToolRenderer(id) }
+        }
+    }
+}
+
+@Composable
+private fun ToolGuide(id: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val tool = ToolCatalog.find(id) ?: return
+    ToneTheme(ToolVisuals.tone(tool)) {
+        Column(Modifier.fillMaxSize()) {
+            IconAction(Ph.arrowLeft, "Volver a la herramienta", Modifier.padding(6.dp), onClick = onBack)
+            ToolColumn {
+                Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                    ToolIcon(tool, size = 104.dp)
+                    Text(tool.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                    Text(tool.description, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Text(tool.category.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                if (remember { Shortcuts.canPin(context) }) {
+                    MainButton("Poner en la pantalla de inicio", Modifier.fillMaxWidth(), Ph.export) { Shortcuts.pin(context, tool) }
+                    Text("Crea un icono en tu teléfono que abre directo esta herramienta.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun ToolGuideScreen(id: String, onBack: () -> Unit) {
-    val tool = ToolCatalog.find(id)
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onBack) { Text("‹ Volver a la herramienta") }
-        Text("Información de la herramienta", style = MaterialTheme.typography.headlineSmall)
-        Text(tool?.title ?: "Herramienta no disponible", style = MaterialTheme.typography.titleLarge)
-        Text(tool?.description ?: "No existe información para este identificador.")
-        Text(
-            "Los permisos se solicitan al usar las funciones que los requieren. Las mediciones mediante sensores " +
-                "dependen de la precisión y compatibilidad de cada dispositivo.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun WelcomeHeader() {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier.fillMaxWidth()
-            .background(
-                brush = Brush.linearGradient(listOf(colors.primaryContainer, colors.secondaryContainer)),
-                shape = RoundedCornerShape(24.dp)
-            )
-            .padding(22.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("TODO EN UNO", color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
-            Text(
-                "Tus herramientas,\nen un solo lugar",
-                color = colors.onPrimaryContainer,
-                fontSize = 26.sp,
-                lineHeight = 31.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "${ToolCatalog.tools.size} herramientas · Rápido · Privado",
-                color = colors.onPrimaryContainer,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
-}
-
-@Composable
-private fun ToolTile(
-    modifier: Modifier,
-    tool: ToolDefinition,
-    favorite: Boolean,
-    open: () -> Unit,
-    toggle: () -> Unit
-) {
-    Card(
-        onClick = open,
-        modifier = modifier.height(166.dp).semantics { contentDescription = "${tool.title}: ${tool.description}" }.testTag("tool_${tool.id}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(18.dp)
-    ) {
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Tool3DIcon(tool)
-            Text(
-                tool.title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            FavoriteButton(tool, favorite, toggle)
-        }
-    }
-}
-
-@Composable
-private fun ToolCatalogCard(tool: ToolDefinition, favorite: Boolean, open: () -> Unit, toggle: () -> Unit) {
-    Card(
-        onClick = open,
-        modifier = Modifier.semantics { contentDescription = "${tool.title}: ${tool.description}" }.testTag("tool_${tool.id}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Tool3DIcon(tool)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(tool.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    tool.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            FavoriteButton(tool, favorite, toggle)
-        }
-    }
-}
-
-@Composable
-private fun FavoriteButton(tool: ToolDefinition, favorite: Boolean, toggle: () -> Unit) {
-    val description = if (favorite) "Quitar ${tool.title} de favoritos" else "Añadir ${tool.title} a favoritos"
-    TextButton(
-        onClick = toggle,
-        modifier = Modifier.semantics { contentDescription = description }.testTag("favorite_${tool.id}"),
-        contentPadding = PaddingValues(3.dp)
-    ) {
-        Text(
-            if (favorite) "★" else "☆",
-            fontSize = 25.sp,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
-    }
-}
-
-@Composable
-private fun SettingsPanel() {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Ajustes", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text("Todo en Uno · Versión 0.8.0", style = MaterialTheme.typography.titleMedium)
-        Text("Tema claro y oscuro: sigue la configuración del dispositivo.")
-        Text("Tus favoritos se guardan solo en este teléfono.")
-        Text("La mayoría de herramientas funciona sin conexión. Las divisas requieren Internet para actualizarse.")
-        Text("Desarrollado con Kotlin y Jetpack Compose.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

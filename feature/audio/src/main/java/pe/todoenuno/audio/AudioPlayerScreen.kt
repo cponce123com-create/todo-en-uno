@@ -1,166 +1,197 @@
 package pe.todoenuno.audio
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class Track(val uri: String, val name: String)
+
+private fun timeText(value: Long): String {
+    val s = (value / 1000L).coerceAtLeast(0L)
+    return if (s >= 3600) "%d:%02d:%02d".format(Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(Locale.ROOT, s / 60, s % 60)
+}
 
 @Composable
 fun AudioPlayerScreen() {
     val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("audio_queue", Context.MODE_PRIVATE) }
+    var queue by remember {
+        mutableStateOf(runCatching {
+            val saved = JSONArray(prefs.getString("tracks", "[]"))
+            (0 until saved.length()).map { saved.getJSONObject(it).let { o -> Track(o.getString("uri"), o.getString("name")) } }
+        }.getOrDefault(emptyList()))
+    }
     var controller by remember { mutableStateOf<MediaController?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var title by remember { mutableStateOf("Selecciona un audio") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var title by remember { mutableStateOf("") }
+    var index by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    var speed by remember { mutableStateOf(1f) }
-
+    var speed by remember { mutableFloatStateOf(1f) }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    fun store(list: List<Track>) {
+        queue = list
+        prefs.edit().putString("tracks", JSONArray().apply {
+            list.forEach { put(JSONObject().put("uri", it.uri).put("name", it.name)) }
+        }.toString()).apply()
+    }
+    fun item(track: Track) = MediaItem.Builder().setUri(Uri.parse(track.uri)).setMediaId(track.uri)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(track.name).build()).build()
+    fun sync(player: Player) {
+        playing = player.isPlaying
+        index = player.currentMediaItemIndex
+        title = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
+        speed = player.playbackParameters.speed
+    }
     DisposableEffect(context) {
-        val token = SessionToken(context, ComponentName(context, AudioPlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, AudioPlaybackService::class.java))).buildAsync()
         var active = true
         future.addListener({
-            runCatching { future.get() }
-                .onSuccess { c ->
-                    if (active) {
-                        controller = c
-                        playing = c.isPlaying
-                        title = c.mediaMetadata.title?.toString() ?: "Selecciona un audio"
-                    }
+            runCatching { future.get() }.onSuccess { ready ->
+                if (active) {
+                    if (ready.mediaItemCount == 0 && queue.isNotEmpty()) ready.setMediaItems(queue.map(::item))
+                    controller = ready
+                    sync(ready)
                 }
-                .onFailure { if (active) message = "No se pudo conectar al reproductor." }
+            }.onFailure { if (active) error = "No se pudo iniciar el reproductor." }
         }, ContextCompat.getMainExecutor(context))
-        onDispose {
-            active = false
-            MediaController.releaseFuture(future)
-        }
+        onDispose { active = false; MediaController.releaseFuture(future) }
     }
     DisposableEffect(controller) {
-        val c = controller
+        val current = controller
         val listener = object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) {
-                playing = player.isPlaying
-                title = player.mediaMetadata.title?.toString() ?: "Selecciona un audio"
-                speed = player.playbackParameters.speed
+            override fun onEvents(player: Player, events: Player.Events) = sync(player)
+            override fun onPlayerError(failure: androidx.media3.common.PlaybackException) {
+                error = "No se pudo abrir ese audio. Quizá lo moviste o lo borraste."
             }
         }
-        c?.addListener(listener)
-        onDispose { c?.removeListener(listener) }
+        current?.addListener(listener)
+        onDispose { current?.removeListener(listener) }
     }
     LaunchedEffect(controller) {
         while (true) {
-            controller?.let { c ->
-                position = c.currentPosition.coerceAtLeast(0L)
-                duration = c.duration.takeIf { it > 0 } ?: 0L
-            }
-            delay(500L)
+            controller?.let { position = it.currentPosition.coerceAtLeast(0L); duration = it.duration.coerceAtLeast(0L) }
+            delay(400L)
         }
     }
-
-    val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val fresh = uris.filter { uri -> queue.none { it.uri == uri.toString() } }.map { uri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val name = runCatching {
-                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
                 }
-            }.getOrNull() ?: "Audio local"
-            runCatching {
-                val item = MediaItem.Builder().setUri(uri)
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(name).build()).build()
-                controller?.run {
-                    setMediaItem(item)
-                    prepare()
-                    play()
-                }
-                title = name
-                message = null
-            }.onFailure { message = "No se pudo abrir el archivo seleccionado." }
+            }.getOrNull() ?: "Audio"
+            Track(uri.toString(), name.substringBeforeLast('.'))
+        }
+        if (fresh.isNotEmpty()) controller?.let { player ->
+            val first = queue.size
+            store(queue + fresh)
+            player.addMediaItems(fresh.map(::item))
+            if (!player.isPlaying) { player.seekTo(first, 0L); player.prepare(); player.play() }
+            error = null
         }
     }
-
-    Column(
-        modifier = Modifier.fillMaxSize().padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Text("🎧", style = MaterialTheme.typography.displayLarge)
-        Text("Reproductor local", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Button(enabled = controller != null, onClick = { pickAudio.launch(arrayOf("audio/*")) }) {
-            Text("Elegir audio del teléfono")
+    fun toggle(player: MediaController) {
+        error = null
+        if (player.isPlaying) player.pause() else {
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0, 0L)
+            player.play()
         }
-        Text("${timeText(position)} / ${timeText(duration)}")
-        Slider(
-            enabled = duration > 0 && controller != null,
-            value = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
-            onValueChange = { fraction ->
-                position = (fraction * duration).toLong()
-                controller?.seekTo(position)
-            }
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(enabled = controller != null, onClick = { controller?.seekBack() }) { Text("−10 s") }
-            Button(enabled = controller != null && controller?.mediaItemCount != 0, onClick = {
-                controller?.let { if (it.isPlaying) it.pause() else it.play() }
-            }) { Text(if (playing) "Pausar" else "Reproducir") }
-            OutlinedButton(enabled = controller != null, onClick = { controller?.seekForward() }) { Text("+10 s") }
-        }
-        Text("Velocidad: ${speed}×", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(1f, 1.25f, 1.5f).forEach { rate ->
-                OutlinedButton(
-                    enabled = controller != null,
-                    onClick = { controller?.setPlaybackSpeed(rate); speed = rate }
-                ) { Text("${rate}×") }
-            }
-        }
-        Text(
-            "Sigue reproduciendo con la pantalla bloqueada. Controla pausa y reproducción desde la notificación del sistema.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-}
-
-private fun timeText(value: Long): String {
-    val s = (value / 1000L).coerceAtLeast(0L)
-    return String.format(Locale.ROOT, "%02d:%02d", s / 60L, s % 60L)
+    ToolColumn {
+        if (queue.isEmpty()) {
+            EmptyState(Ph.musicNote, "Tu música y tus audios", "Elige uno o varios archivos del teléfono. Siguen sonando con la pantalla apagada.")
+            MainButton("Elegir audios", Modifier.fillMaxWidth(), Ph.plus, enabled = controller != null) { pick.launch(arrayOf("audio/*")) }
+        } else {
+            Panel(padding = 20.dp, spacing = 14.dp) {
+                Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+                    val scheme = MaterialTheme.colorScheme
+                    Box(Modifier.size(150.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Tone.PINK.from, Tone.VIOLET.to))), Alignment.Center) {
+                        Ico(Ph.headphones, size = 76.dp, tint = Color.White)
+                    }
+                    Text(title.ifEmpty { queue.first().name }, style = MaterialTheme.typography.titleLarge, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    Column {
+                        Slider(dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f, { dragging = it },
+                            enabled = duration > 0, onValueChangeFinished = {
+                                dragging?.let { controller?.seekTo((it * duration).toLong()) }
+                                dragging = null
+                            })
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                            Text(timeText(dragging?.let { (it * duration).toLong() } ?: position), fontFamily = Digits, color = scheme.onSurfaceVariant)
+                            Text(timeText(duration), fontFamily = Digits, color = scheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconAction(Ph.caretLeft, "Anterior") { controller?.seekToPrevious() }
+                        IconAction(Ph.rewind, "Retroceder") { controller?.seekBack() }
+                        RoundAction(if (playing) Ph.pause else Ph.play, if (playing) "Pausar" else "Reproducir", size = 76.dp, enabled = controller != null) { controller?.let(::toggle) }
+                        IconAction(Ph.fastForward, "Adelantar") { controller?.seekForward() }
+                        IconAction(Ph.caretRight, "Siguiente") { controller?.seekToNext() }
+                    }
+                }
+            }
+            error?.let { Note(it, warning = true) }
+            Panel {
+                Text("Velocidad", style = MaterialTheme.typography.titleMedium)
+                Picker(listOf(.75f, 1f, 1.25f, 1.5f, 2f), speed, label = { "$it×".replace(".0×", "×") }) { controller?.setPlaybackSpeed(it) }
+                val left = if (SleepTimer.endsAt > 0) (SleepTimer.endsAt - SystemClock.elapsedRealtime()).coerceAtLeast(0) / 60_000 + 1 else 0
+                Text(if (left > 0) "Se apaga en $left min" else "Apagado automático", style = MaterialTheme.typography.titleMedium)
+                Picker(listOf(0, 15, 30, 45, 60), if (left > 0) -1 else 0, label = { if (it == 0) "No" else "$it min" }) {
+                    SleepTimer.endsAt = if (it == 0) 0L else SystemClock.elapsedRealtime() + it * 60_000L
+                }
+            }
+            SectionTitle("Lista · ${queue.size}") {
+                TextButton({ store(emptyList()); controller?.run { stop(); clearMediaItems() } }) { Text("Vaciar") }
+            }
+            queue.forEachIndexed { at, track ->
+                Panel(onClick = { controller?.run { seekTo(at, 0L); prepare(); play() }; error = null }, padding = 8.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Ico(if (at == index && playing) Ph.speakerHigh else Ph.musicNote, Modifier.padding(start = 8.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(track.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (at == index) FontWeight.SemiBold else FontWeight.Normal)
+                        IconAction(Ph.x, "Quitar ${track.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant) {
+                            store(queue.filterIndexed { i, _ -> i != at })
+                            controller?.let { if (at < it.mediaItemCount) it.removeMediaItem(at) }
+                        }
+                    }
+                }
+            }
+            SoftButton("Agregar audios", Modifier.fillMaxWidth(), Ph.plus) { pick.launch(arrayOf("audio/*")) }
+        }
+    }
 }

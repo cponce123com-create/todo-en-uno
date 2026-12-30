@@ -8,8 +8,10 @@ fun MathToolsScreen(id: String) {
         "calculator" -> CalculatorScreen()
         "converter" -> ConverterScreen()
         "finance" -> FinancialToolsScreen()
+        "taxes" -> TaxScreen()
         "age" -> AgeScreen()
         "bmi" -> BmiScreen()
+        "dates" -> DateToolsScreen()
         else -> error("Math tool is not registered: $id")
     }
 }

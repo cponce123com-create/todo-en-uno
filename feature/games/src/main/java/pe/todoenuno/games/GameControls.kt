@@ -43,9 +43,9 @@ fun GameControl(label:String,description:String,enabled:Boolean,modifier:Modifie
     val action by rememberUpdatedState(onAction)
     val currentEnabled by rememberUpdatedState(enabled)
     val scale by animateFloatAsState(if(pressed && enabled).94f else 1f,label="control-press")
-    Surface(color=if(enabled)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor=if(enabled)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape=RoundedCornerShape(18.dp),tonalElevation=if(pressed)0.dp else 3.dp,
+    Surface(color=if(!enabled)MaterialTheme.colorScheme.surfaceContainerHigh else if(pressed)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+        contentColor=if(!enabled)MaterialTheme.colorScheme.onSurfaceVariant else if(pressed)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+        shape=RoundedCornerShape(18.dp),
         modifier=modifier.heightIn(min=58.dp).widthIn(min=64.dp).scale(scale)
             .semantics {
                 role=Role.Button

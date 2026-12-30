@@ -22,6 +22,9 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:design"))
+    implementation(project(":core:alerts"))
+    implementation(libs.coroutines.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
@@ -30,6 +33,6 @@ dependencies {
     implementation(libs.zxing)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
-    implementation(libs.work.runtime)
+
     testImplementation(libs.junit)
 }

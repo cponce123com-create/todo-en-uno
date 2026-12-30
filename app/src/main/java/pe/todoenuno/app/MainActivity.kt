@@ -1,39 +1,49 @@
 package pe.todoenuno.app
 
-import android.os.Build
+import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import pe.todoenuno.catalog.ToolCatalog
+import pe.todoenuno.design.Appearance
+import pe.todoenuno.design.TodoTheme
+import pe.todoenuno.design.isDarkNow
 
 class MainActivity : ComponentActivity() {
+    /** Herramienta pedida desde un acceso directo o una notificación, pendiente de abrir. */
+    private var requested by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Appearance.load(this)
         enableEdgeToEdge()
+        if (savedInstanceState == null) requested = toolIn(intent)
+        Shortcuts.refresh(this)
         setContent {
-            TodoTheme { TodoEnUnoApp() }
+            val dark = isDarkNow()
+            DisposableEffect(dark) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(style, style)
+                onDispose {}
+            }
+            TodoTheme(dark) { TodoEnUnoApp(requested) { requested = null } }
         }
     }
-}
 
-@Composable
-private fun TodoTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val scheme = when {
-        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(context)
-        dark -> darkColorScheme(primary = Color(0xFF77D9C6), secondary = Color(0xFF7AB0BC))
-        else -> lightColorScheme(primary = Color(0xFF006B61), secondary = Color(0xFF276274))
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requested = toolIn(intent)
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+
+    /** Solo acepta identificadores del catálogo: el enlace puede venir de otra aplicación. */
+    private fun toolIn(intent: Intent?): String? = intent?.data
+        ?.takeIf { it.scheme == "todoenuno" && it.host == "tool" }?.lastPathSegment?.takeIf { ToolCatalog.find(it) != null }
 }
