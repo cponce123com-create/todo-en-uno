@@ -31,7 +31,7 @@ adb push sample.wav /sdcard/Download/Audio-de-prueba.wav
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Audio-de-prueba.wav
 adb shell am start -a android.intent.action.VIEW -d 'todoenuno://tool/audio' -p pe.todoenuno.app
 sleep 5
-adb shell screenrecord --time-limit 35 /sdcard/audio-demo.mp4 &
+adb shell screenrecord --time-limit 65 /sdcard/audio-demo.mp4 &
 PLAY=$!
 sleep 2
 adb shell input tap 540 860
@@ -65,7 +65,7 @@ tap('Downloads')
 time.sleep(4)
 tap('Audio-de-prueba',hold=True)
 time.sleep(3)
-tap('Open')
+tap('Select')
 time.sleep(3)
 PY
 sleep 6
