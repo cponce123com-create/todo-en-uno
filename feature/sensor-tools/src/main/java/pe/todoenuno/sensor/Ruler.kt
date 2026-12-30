@@ -21,6 +21,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -46,7 +48,7 @@ fun RulerScreen() {
     if (calibrating) ToolColumn {
         Text("Coloca una tarjeta bancaria o tu DNI echado sobre el recuadro y ajusta hasta que el alto coincida.",
             style = MaterialTheme.typography.bodyLarge)
-        Canvas(Modifier.fillMaxWidth().height(with(androidx.compose.ui.platform.LocalDensity.current) { (CARD_MM * ydpi / 25.4f * 1.3f).toDp() })) {
+        Canvas(Modifier.fillMaxWidth().height(with(LocalDensity.current) { (CARD_MM * ydpi / 25.4f * 1.3f).toDp() })) {
             drawRoundRect(scheme.primaryContainer, Offset(0f, 0f), Size(size.width, CARD_MM * pxPerMm), CornerRadius(10.dp.toPx()))
             drawRoundRect(scheme.primary, Offset(0f, 0f), Size(size.width, CARD_MM * pxPerMm), CornerRadius(10.dp.toPx()), style = Stroke(2.dp.toPx()))
         }
@@ -60,9 +62,8 @@ fun RulerScreen() {
             calibrated = true; calibrating = false
         }
     } else Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { mark = it.y } }
+        Canvas(Modifier.fillMaxSize().onSizeChanged { if (mark == 0f) mark = it.height * .4f }.pointerInput(Unit) { detectTapGestures { mark = it.y } }
             .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume(); mark = change.position.y.coerceIn(0f, size.height.toFloat()) } }) {
-            if (mark == 0f) mark = size.height * .4f
             drawRect(scheme.surfaceContainer, Offset.Zero, Size(112.dp.toPx(), size.height))
             val step = if (inches) pxPerMm * 25.4f / 16 else pxPerMm
             val major = if (inches) 16 else 10

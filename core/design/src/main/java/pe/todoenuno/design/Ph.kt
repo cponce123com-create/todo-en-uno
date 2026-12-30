@@ -54,6 +54,11 @@ object Ph {
     val currencyCircleDollar = R.drawable.ph_currency_circle_dollar
     val deviceMobile = R.drawable.ph_device_mobile
     val diceFive = R.drawable.ph_dice_five
+    val diceFour = R.drawable.ph_dice_four
+    val diceOne = R.drawable.ph_dice_one
+    val diceSix = R.drawable.ph_dice_six
+    val diceThree = R.drawable.ph_dice_three
+    val diceTwo = R.drawable.ph_dice_two
     val dotsThree = R.drawable.ph_dots_three
     val downloadSimple = R.drawable.ph_download_simple
     val drop = R.drawable.ph_drop

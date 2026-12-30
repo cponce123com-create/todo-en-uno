@@ -104,7 +104,7 @@ fun CompassScreen() {
         val short = cardinal(azimuth)
         Readout("${azimuth.roundToInt() % 360}°", size = 60.sp)
         Text(names.getValue(short), style = MaterialTheme.typography.titleLarge, color = scheme.primary)
-        Canvas(Modifier.fillMaxWidth().widthIn(max = 360.dp).aspectRatio(1f).padding(8.dp)) {
+        Canvas(Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f).padding(8.dp)) {
             val radius = size.minDimension / 2
             drawCircle(scheme.surfaceContainer, radius)
             drawCircle(scheme.outlineVariant, radius, style = Stroke(2.dp.toPx()))
@@ -167,7 +167,7 @@ fun LevelScreen() {
         Readout("%.1f°".format(Locale.ROOT, angle), size = 60.sp, color = color)
         Text(if (level) "Nivelado" else if (flat) "Apoyado sobre una superficie" else "Apoyado de canto",
             style = MaterialTheme.typography.titleMedium)
-        Canvas(Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(1f)) {
+        Canvas(Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f)) {
             val radius = size.minDimension / 2
             drawCircle(scheme.surfaceContainer, radius)
             drawCircle(scheme.outlineVariant, radius - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
@@ -181,7 +181,7 @@ fun LevelScreen() {
                 val reach = (length / 20f).coerceAtMost(1f) * (radius - bubble)
                 // La burbuja sube al lado más alto; en pantalla, «arriba» es Y negativa.
                 drawCircle(color, bubble, center + Offset(tiltX / length * reach, -tiltY / length * reach))
-            } else rotate(edge) {
+            } else rotate(roll) {
                 clipCircle(radius - 3.dp.toPx()) {
                     drawRect(color.copy(alpha = .22f), Offset(0f, center.y), Size(size.width, size.height))
                     drawLine(color, Offset(0f, center.y), Offset(size.width, center.y), 4.dp.toPx())
