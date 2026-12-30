@@ -238,6 +238,12 @@ private enum class Plan(val title: String, val focus: Int, val rest: Int, val lo
 @Composable
 fun PomodoroScreen() {
     val context = LocalContext.current
+    var exact by remember { mutableStateOf(Alerts.canScheduleExactly(context)) }
+    val exactRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        exact = Alerts.canScheduleExactly(context)
+        if (exact) Alerts.reschedulePending(context)
+    }
+    LaunchedEffect(Unit) { while (true) { delay(5_000); exact = Alerts.canScheduleExactly(context) } }
     val prefs = timerPrefs()
     val today = LocalDate.now().toString()
     var plan by remember { mutableStateOf(Plan.entries[prefs.getInt("po_plan", 0).coerceIn(0, 2)]) }
@@ -297,6 +303,9 @@ fun PomodoroScreen() {
             RoundAction(Ph.caretRight, "Saltar", size = 60.dp, primary = false) {
                 Alerts.remove(context, Alerts.POMODORO_ID); change(finished = false)
             }
+        }
+        if (!exact && Build.VERSION.SDK_INT >= 31) Panel(onClick = { runCatching { exactRequest.launch(Alerts.exactAlarmSettings(context)) } }) {
+            Text("Activa alarmas y recordatorios para recibir los avisos a tiempo en segundo plano.")
         }
         Text(if (done == 1) "1 sesión hoy" else "$done sesiones hoy", style = MaterialTheme.typography.titleMedium)
         if (!running) Picker(Plan.entries, plan, centered = true, label = { it.title }) {
