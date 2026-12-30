@@ -115,13 +115,6 @@ jobs:
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -accel on
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
-      - name: Hojas de capturas (temporal)
-        if: always()
-        run: |
-          D=$(find app/build/outputs/connected_android_test_additional_output -name '*.jpg' -printf '%h\n' -quit); ls "$D" | wc -l
-          sudo apt-get install -y -q imagemagick > /dev/null
-          cd "$D" && montage con_datos*.jpg LIGHT_flashlight.jpg LIGHT_notes.jpg LIGHT_pomodoro.jpg LIGHT_metronome.jpg LIGHT_decide.jpg LIGHT_tuner.jpg -tile 8x2 -geometry 300x+6+6 -quality 62 /tmp/hoja_%02d.jpg
-          for f in /tmp/hoja_*.jpg; do echo "@@INICIO $(basename $f)"; base64 -w 4000 "$f"; echo "@@FIN"; done
       - name: Informes instrumentados
         if: always()
         uses: actions/upload-artifact@v4

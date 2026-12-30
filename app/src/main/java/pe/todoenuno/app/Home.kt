@@ -192,7 +192,7 @@ private fun LivePanel(onOpen: (String) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val used = if (total > 0) 1f - free.toFloat() / total else 0f
             val level = battery?.percent ?: 0
-            Meter("Batería", level / 100f, "$level", when { level <= 20 -> Tone.RED; battery?.charging == true -> Tone.AMBER; else -> Tone.GREEN }, Modifier.weight(1f)) { onOpen("device") }
+            Meter("Batería", level / 100f, "$level", if (level <= 20 && battery?.charging != true) Tone.RED else Tone.GREEN, Modifier.weight(1f)) { onOpen("device") }
             Meter("Espacio usado", used, "${(used * 100).roundToInt()}", if (used > .9f) Tone.RED else Tone.CYAN, Modifier.weight(1f)) { onOpen("device") }
             LiveTile(Brush.linearGradient(listOf(Tone.RED.from, Tone.RED.to)), Modifier.weight(1f), "Emergencia", { onOpen("sos") }, 100.dp) {
                 Ico(Ph.siren, size = 32.dp, tint = Color.White)
