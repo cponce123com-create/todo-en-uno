@@ -12,10 +12,10 @@ android {
     defaultConfig {
         applicationId = "pe.todoenuno.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 10
-        versionName = "1.0.0"
+        versionCode = 11
+        versionName = "1.0.1"
     }
 
     // Con el secreto CLAVE_APP todas las compilaciones comparten firma y se actualizan sin desinstalar.
