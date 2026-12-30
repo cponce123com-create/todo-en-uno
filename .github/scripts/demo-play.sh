@@ -51,7 +51,7 @@ def tap(label, required=True, hold=False):
     subprocess.run(['adb','pull','/sdcard/state.xml','demo-output/state.xml'],check=True,stdout=subprocess.DEVNULL)
     root=ET.parse('demo-output/state.xml')
     for el in root.iter('node'):
-        if label.lower() in (el.get('text','')+' '+el.get('content-desc','')).lower():
+        if (el.get('text','').strip().lower() == 'select' if label == 'Select' else label.lower() in (el.get('text','')+' '+el.get('content-desc','')).lower()):
             nums=list(map(int,re.findall(r'\d+',el.get('bounds',''))))
             if len(nums)==4:
                 x=str((nums[0]+nums[2])//2); y=str((nums[1]+nums[3])//2)
