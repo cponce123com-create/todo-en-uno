@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 fun LocationToolsScreen(id: String) {
     when (id) {
         "gps" -> GpsToolScreen()
+        "speedometer" -> SpeedometerScreen()
         "distance" -> DistanceCalculatorScreen()
         "worldclock" -> WorldClockScreen()
         "solar" -> SolarLunarScreen()

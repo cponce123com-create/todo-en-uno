@@ -1,211 +1,202 @@
 package pe.todoenuno.recorder
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
-import android.media.MediaRecorder
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-private class RecorderEngine(private val context: Context) {
-    private var active: MediaRecorder? = null
-    private var output: File? = null
+private data class Clip(val file: File, val length: Long)
 
-    val isRecording get() = active != null
-
-    fun start(): Result<Unit> = runCatching {
-        check(active == null)
-        val dir = File(context.filesDir,"recordings").apply { mkdirs() }
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.ROOT).format(Date())
-        val file = File(dir,"Grabacion_$timestamp.m4a")
-        @Suppress("DEPRECATION")
-        val recorder=if(Build.VERSION.SDK_INT>=31) MediaRecorder(context) else MediaRecorder()
-        try {
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            recorder.setAudioEncodingBitRate(128000)
-            recorder.setAudioSamplingRate(44100)
-            recorder.setOutputFile(file.absolutePath)
-            recorder.prepare()
-            recorder.start()
-            output=file
-            active=recorder
-        } catch(e:Exception) {
-            recorder.release()
-            file.delete()
-            throw e
-        }
-    }
-
-    fun stop(): Result<File?> = runCatching {
-        val recorder=active ?: return@runCatching null
-        val saved=output
-        active=null
-        output=null
-        try {
-            recorder.stop()
-            saved?.takeIf { it.exists() && it.length() > 1024L }
-        } catch (e:RuntimeException) {
-            saved?.delete()
-            throw e
-        } finally { recorder.release() }
-    }
+private fun clock(millis: Long): String {
+    val s = millis / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(Locale.ROOT, s / 60, s % 60)
 }
+
+private fun clips(folder: File): List<Clip> = folder.listFiles().orEmpty()
+    .filter { it.isFile && it.extension.equals("m4a", true) }.sortedByDescending { it.lastModified() }.map { file ->
+        val reader = MediaMetadataRetriever()
+        val length = runCatching {
+            reader.setDataSource(file.path)
+            reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
+        }.getOrNull() ?: 0L
+        runCatching { reader.release() }
+        Clip(file, length)
+    }
+
+/** Nombre de archivo sin signos problemáticos ni rutas. */
+internal fun safeName(text: String): String =
+    text.trim().replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim('.', ' ').take(60)
 
 @Composable
 fun VoiceRecorderScreen() {
-    val context=LocalContext.current
-    val engine=remember(context){RecorderEngine(context.applicationContext)}
-    val folder=remember(context){File(context.filesDir,"recordings").apply { mkdirs() }}
-    var recordings by remember { mutableStateOf(listRecordings(folder)) }
-    var recording by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val folder = remember(context) { Recording.folder(context) }
+    var items by remember { mutableStateOf<List<Clip>>(emptyList()) }
+    var version by remember { mutableIntStateOf(0) }
+    var levels by remember { mutableStateOf(List(48) { 0f }) }
+    var elapsed by remember { mutableLongStateOf(0L) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    val scope=rememberCoroutineScope()
-    var exporting by remember{mutableStateOf(false)}
-    var toExport by remember { mutableStateOf<File?>(null) }
-    var allowed by remember { mutableStateOf(
-        ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
-    ) }
-
-    val requestMic=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ granted ->
-        allowed=granted
-        if(!granted) notice="No se concedió acceso al micrófono."
+    var playing by remember { mutableStateOf<File?>(null) }
+    var position by remember { mutableFloatStateOf(0f) }
+    var renaming by remember { mutableStateOf<File?>(null) }
+    var deleting by remember { mutableStateOf<File?>(null) }
+    var exporting by remember { mutableStateOf<File?>(null) }
+    fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    fun stopPlayer() { player?.release(); player = null; playing = null; position = 0f }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (granted()) { stopPlayer(); RecorderService.start(context) }
+        else Recording.message = "Sin permiso de micrófono no se puede grabar."
     }
-    val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4")){ uri ->
-        val file=toExport
-        if(uri!=null && file!=null) scope.launch {
-            exporting=true
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4")) { uri ->
+        val file = exporting
+        exporting = null
+        if (uri != null && file != null) scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        file.inputStream().use { input -> input.copyTo(out) }
-                    } ?: error("No se pudo crear el archivo")
+                    checkNotNull(context.contentResolver.openOutputStream(uri)).use { out -> file.inputStream().use { it.copyTo(out) } }
                 }
-                notice="Grabación exportada correctamente."
-            } catch(e:Exception) {
-                if(e is kotlinx.coroutines.CancellationException)throw e
-                notice="Error al exportar: ${e.localizedMessage}"
-            } finally {exporting=false}
-        }
-        toExport=null
-    }
-    val latestPlayer by rememberUpdatedState(player)
-    DisposableEffect(engine) {
-        onDispose {
-            if(engine.isRecording) engine.stop()
-            latestPlayer?.release()
-        }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text("Grabadora de voz",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        Text(if(recording) "🔴 Grabando…" else "Listo para grabar",
-            style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
-        if(!allowed) Button(onClick={requestMic.launch(Manifest.permission.RECORD_AUDIO)}){
-            Text("Autorizar micrófono")
-        }
-        Button(enabled=allowed,onClick={
-            if(recording) {
-                engine.stop().onSuccess { saved ->
-                    notice=if(saved!=null)"Grabación guardada." else "Grabación demasiado breve."
-                }.onFailure { notice="Error al guardar: ${it.localizedMessage}" }
-                recording=false
-                recordings=listRecordings(folder)
-            } else {
-                player?.release();player=null;playing=null
-                engine.start().onSuccess { recording=true;notice=null }
-                    .onFailure { notice="No se pudo iniciar: ${it.localizedMessage}" }
+                context.say("Audio guardado")
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                context.say("No se pudo guardar el audio")
             }
-        }) { Text(if(recording)"Detener y guardar" else "Iniciar grabación") }
-        Text("Grabación en primer plano: se guarda automáticamente al detener. Salir de esta pantalla detiene la captura.",
-            color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
-        notice?.let { Text(it,color=MaterialTheme.colorScheme.primary) }
-        HorizontalDivider()
-        Text("Tus grabaciones (${recordings.size})",
-            style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-        if(recordings.isEmpty()) Text("Todavía no hay audios guardados.")
-        recordings.forEach { file ->
-            Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(file.name,style=MaterialTheme.typography.bodyMedium)
-                Text("${file.length()/1024} KB",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                    OutlinedButton(onClick={
-                        if(playing==file.path) {
-                            player?.release();player=null;playing=null
-                        } else {
-                            player?.release()
-                            val candidate=MediaPlayer()
-                            player=candidate
-                            playing=file.path
-                            runCatching {
-                                candidate.setDataSource(file.absolutePath)
-                                candidate.setOnPreparedListener {
-                                    if(player===it)it.start()
-                                }
-                                candidate.setOnCompletionListener {
-                                    if(player===it){player=null;playing=null}
-                                    it.release()
-                                }
-                                candidate.setOnErrorListener { failed,_,_ ->
-                                    if(player===failed){player=null;playing=null}
-                                    failed.release()
-                                    notice="No se puede reproducir este archivo."
-                                    true
-                                }
-                                candidate.prepareAsync()
-                            }.onFailure {
-                                candidate.release()
-                                player=null;playing=null
-                                notice="No se puede reproducir este archivo."
-                            }
+        }
+    }
+    LaunchedEffect(Recording.saved, version) { items = withContext(Dispatchers.IO) { clips(folder) } }
+    LaunchedEffect(Recording.active, Recording.paused) {
+        elapsed = Recording.elapsed()
+        if (!Recording.active) levels = List(48) { 0f }
+        while (Recording.active && !Recording.paused) {
+            levels = levels.drop(1) + Recording.level()
+            elapsed = Recording.elapsed()
+            delay(70)
+        }
+    }
+    LaunchedEffect(player) {
+        while (player != null) {
+            player?.let { p -> position = runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) }
+            delay(100)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { player?.release() } }
+    fun play(file: File) {
+        if (playing == file) { stopPlayer(); return }
+        stopPlayer()
+        val fresh = MediaPlayer()
+        val ok = runCatching {
+            fresh.setDataSource(file.path)
+            fresh.setOnCompletionListener { stopPlayer() }
+            fresh.prepare(); fresh.start()
+        }.isSuccess
+        if (ok) { player = fresh; playing = file } else { fresh.release(); context.say("No se puede reproducir") }
+    }
+    ToolColumn {
+        Panel(padding = 22.dp, spacing = 18.dp) {
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+                Readout(clock(elapsed), size = 52.sp)
+                val color = if (Recording.active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceContainerHighest
+                Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+                    val step = size.width / levels.size
+                    levels.forEachIndexed { index, level ->
+                        val height = (kotlin.math.sqrt(level) * size.height).coerceAtLeast(4.dp.toPx())
+                        drawLine(color, Offset(step * (index + .5f), center.y - height / 2), Offset(step * (index + .5f), center.y + height / 2),
+                            step * .5f, StrokeCap.Round)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (Recording.active) RoundAction(if (Recording.paused) Ph.play else Ph.pause,
+                        if (Recording.paused) "Continuar" else "Pausar", size = 60.dp, primary = false) { Recording.togglePause() }
+                    RoundAction(if (Recording.active) Ph.stop else Ph.microphone,
+                        if (Recording.active) "Detener y guardar" else "Grabar", size = 92.dp, color = MaterialTheme.colorScheme.error) {
+                        when {
+                            Recording.active -> RecorderService.stop(context)
+                            granted() -> { stopPlayer(); RecorderService.start(context) }
+                            else -> request.launch(listOfNotNull(Manifest.permission.RECORD_AUDIO,
+                                Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 }).toTypedArray())
                         }
-                    }) {Text(if(playing==file.path)"Detener" else "Escuchar")}
-                    OutlinedButton(enabled=!exporting && toExport==null,onClick={toExport=file;export.launch(file.name)}) {Text("Exportar")}
+                    }
                 }
-                HorizontalDivider()
+                Text(when {
+                    Recording.paused -> "En pausa"
+                    Recording.active -> "Grabando. Puedes apagar la pantalla."
+                    else -> "Toca para grabar"
+                }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        Recording.message?.let { Note(it, warning = true) }
+        SectionTitle("Tus grabaciones") { if (items.isNotEmpty()) Text("${items.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (items.isEmpty()) EmptyState(Ph.microphone, "Aquí aparecerán tus audios")
+        items.forEach { (file, length) ->
+            val on = playing == file
+            Panel(padding = 10.dp, spacing = 6.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RoundAction(if (on) Ph.stop else Ph.play, if (on) "Parar" else "Escuchar ${file.nameWithoutExtension}", size = 48.dp) { play(file) }
+                    Column(Modifier.weight(1f)) {
+                        Text(file.nameWithoutExtension.replace('_', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${clock(length)} · " + SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("es-PE")).format(Date(file.lastModified())),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        IconAction(Ph.dotsThree, "Opciones") { menu = true }
+                        DropdownMenu(menu, { menu = false }) {
+                            @Composable fun option(text: String, icon: Int, action: () -> Unit) =
+                                DropdownMenuItem({ Text(text) }, { menu = false; action() }, leadingIcon = { Ico(icon) })
+                            option("Compartir", Ph.shareNetwork) { context.shareFile(file, "audio/mp4") }
+                            option("Guardar en el teléfono", Ph.downloadSimple) { exporting = file; export.launch(file.name) }
+                            option("Cambiar nombre", Ph.pencilSimple) { renaming = file }
+                            option("Borrar", Ph.trash) { deleting = file }
+                        }
+                    }
+                }
+                if (on) Slider(position, { value -> position = value; player?.let { it.seekTo((it.duration * value).toInt()) } })
+            }
+        }
+    }
+    renaming?.let { file ->
+        var name by remember(file) { mutableStateOf(file.nameWithoutExtension) }
+        val target = File(folder, safeName(name) + ".m4a")
+        val valid = safeName(name).isNotEmpty() && (target == file || !target.exists())
+        AlertDialog({ renaming = null }, {
+            TextButton({ stopPlayer(); if (target != file) file.renameTo(target); renaming = null; version++ }, enabled = valid) { Text("Guardar") }
+        }, dismissButton = { TextButton({ renaming = null }) { Text("Cancelar") } }, title = { Text("Cambiar nombre") },
+            text = { Field(name, { name = it }, "Nombre", error = !valid) })
+    }
+    deleting?.let { file ->
+        AlertDialog({ deleting = null }, {
+            TextButton({ if (playing == file) stopPlayer(); file.delete(); deleting = null; version++ }) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+        }, dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }, title = { Text("¿Borrar esta grabación?") },
+            text = { Text("${file.nameWithoutExtension} se eliminará para siempre.") })
     }
 }
-
-private fun listRecordings(folder: File): List<File> =
-    folder.listFiles()?.filter { it.isFile && it.extension.equals("m4a",true) }
-        ?.sortedByDescending { it.lastModified() } ?: emptyList()

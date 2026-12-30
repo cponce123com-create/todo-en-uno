@@ -1,29 +1,23 @@
 package pe.todoenuno.personal
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -49,47 +43,44 @@ object PainterPalette {
 }
 
 @Composable
+private fun Swatches(title: String, selected: Pigment, onSelect: (Pigment) -> Unit) {
+    Panel {
+        Text("$title: ${selected.name}", style = MaterialTheme.typography.titleMedium)
+        PainterPalette.colors.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                row.forEach { pigment ->
+                    val on = pigment == selected
+                    Box(Modifier.size(50.dp).clip(CircleShape)
+                        .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .padding(if (on) 6.dp else 3.dp).clip(CircleShape).background(Color(pigment.rgb))
+                        .clickable { onSelect(pigment) }.semantics { contentDescription = pigment.name })
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun PainterColorsScreen() {
-    var first by remember{mutableStateOf(PainterPalette.colors[0])}
-    var second by remember{mutableStateOf(PainterPalette.colors[1])}
-    var ratio by remember{mutableFloatStateOf(.5f)}
-    val result=PainterPalette.mix(first,second,ratio)
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Text("Tabla de mezcla de colores",style=MaterialTheme.typography.headlineSmall)
-        Text("Elige dos colores para ver una simulación digital de la mezcla.")
-        Text("Color A: ${first.name}",style=MaterialTheme.typography.titleMedium)
-        PainterPalette.colors.chunked(5).forEach{row->
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                row.forEach{p->
-                    FilterChip(selected=first==p,onClick={first=p},
-                        label={Text(p.name,style=MaterialTheme.typography.labelSmall)})
-                }
+    val context = LocalContext.current
+    var first by remember { mutableStateOf(PainterPalette.colors[0]) }
+    var second by remember { mutableStateOf(PainterPalette.colors[1]) }
+    var ratio by rememberSaveable { mutableFloatStateOf(.5f) }
+    val result = PainterPalette.mix(first, second, ratio)
+    ToolColumn {
+        Row(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(26.dp)).clickable { context.copyText("Color", PainterPalette.hex(result)) }) {
+            Box(Modifier.weight(1f).fillMaxHeight().background(Color(first.rgb)))
+            Box(Modifier.weight(2.4f).fillMaxHeight().background(Color(result)), Alignment.Center) {
+                Text(PainterPalette.hex(result), fontFamily = Digits, fontSize = 24.sp,
+                    color = if (Color(result).luminance() > .4f) Color.Black else Color.White)
             }
+            Box(Modifier.weight(1f).fillMaxHeight().background(Color(second.rgb)))
         }
-        Text("Color B: ${second.name}",style=MaterialTheme.typography.titleMedium)
-        PainterPalette.colors.chunked(5).forEach{row->
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                row.forEach{p->
-                    FilterChip(selected=second==p,onClick={second=p},
-                        label={Text(p.name,style=MaterialTheme.typography.labelSmall)})
-                }
-            }
-        }
-        Text("Proporción de color B: ${(ratio*100).roundToInt()} %")
-        Slider(value=ratio,onValueChange={ratio=it})
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f).height(95.dp)
-                .background(Color(first.rgb),RoundedCornerShape(16.dp)))
-            Box(Modifier.weight(1f).height(95.dp)
-                .background(Color(result),RoundedCornerShape(16.dp)))
-            Box(Modifier.weight(1f).height(95.dp)
-                .background(Color(second.rgb),RoundedCornerShape(16.dp)))
-        }
-        Text("Resultado digital: ${PainterPalette.hex(result)}",
-            style=MaterialTheme.typography.titleLarge)
-        Text("Atención, pintores: los pigmentos reales se mezclan de forma sustractiva y dependen de la marca, opacidad, soporte y luz. Esta vista usa interpolación RGB y no predice con precisión el color físico. Prueba primero en una muestra.",
-            style=MaterialTheme.typography.bodySmall,
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
+        val part = (ratio * 100).roundToInt()
+        Text("${100 - part} % ${first.name.lowercase()} y $part % ${second.name.lowercase()}", style = MaterialTheme.typography.titleMedium)
+        Slider(ratio, { ratio = it })
+        Swatches("Color A", first) { first = it }
+        Swatches("Color B", second) { second = it }
+        Note("Es una mezcla de pantalla. La pintura real se comporta distinto (azul con amarillo da verde): prueba antes una muestra.")
     }
 }

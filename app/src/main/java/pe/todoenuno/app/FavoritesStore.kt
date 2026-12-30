@@ -20,6 +20,10 @@ class FavoritesStore(private val context: Context) {
         }
     }
 
+    suspend fun replace(ids: Set<String>) {
+        context.toolDataStore.edit { it[key] = ids }
+    }
+
     companion object {
         val DEFAULT_FAVORITES = setOf("flashlight", "calculator", "converter")
     }

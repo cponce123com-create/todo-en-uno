@@ -1,64 +1,48 @@
 package pe.todoenuno.education
-
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+
 
 @Composable
 fun PeriodicTableScreen() {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedNumber by rememberSaveable { mutableStateOf(1) }
     val selected=PeriodicElements.byNumber(selectedNumber)!!
-    Column(
-        modifier=Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-        verticalArrangement=Arrangement.spacedBy(14.dp)
-    ) {
-        Text("Tabla periódica",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        Text("118 elementos · Selecciona un elemento para consultar su ficha.",
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(
-            value=query,onValueChange={query=it.take(40)},
-            modifier=Modifier.fillMaxWidth(),
-            singleLine=true,label={Text("Buscar símbolo, nombre o número")}
-        )
+    ToolColumn {
+        Panel(color=MaterialTheme.colorScheme.primaryContainer) {
+            val ink=MaterialTheme.colorScheme.onPrimaryContainer
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+                Text(selected.symbol,fontSize=58.sp,lineHeight=64.sp,fontWeight=FontWeight.Bold,color=ink)
+                Column {
+                    Text(selected.name,style=MaterialTheme.typography.titleLarge,color=ink)
+                    Text("Número atómico ${selected.atomicNumber}",color=ink)
+                    Text("Grupo ${selected.group} · Período ${selected.period}",color=ink)
+                    Text(selected.family.label,color=ink)
+                }
+            }
+        }
+        Field(query,{query=it.take(40)},"Símbolo, nombre o número",leading=Ph.magnifyingGlass)
         if(query.isNotBlank()) {
             val found=PeriodicElements.find(query)
             if(found.isEmpty()) Text("No encontramos elementos.")
             found.take(25).forEach { element ->
-                ElevatedCard(
-                    modifier=Modifier.fillMaxWidth().clickable{selectedNumber=element.atomicNumber}
-                ) {
+                Panel(onClick={selectedNumber=element.atomicNumber},padding=4.dp) {
                     Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),
                         verticalAlignment=Alignment.CenterVertically) {
                         ElementTile(element){selectedNumber=element.atomicNumber}
@@ -70,7 +54,7 @@ fun PeriodicTableScreen() {
                 }
             }
         } else {
-            Text("Desliza horizontalmente para ver los 18 grupos.",
+            Text("Desliza hacia los lados y toca un elemento",
                 style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -111,43 +95,23 @@ fun PeriodicTableScreen() {
                 }
             }
         }
-        ElevatedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text("${selected.symbol} · ${selected.name}",
-                    style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-                Text("Número atómico: ${selected.atomicNumber}")
-                Text("Grupo: ${selected.group} · Período: ${selected.period}")
-                Text("Familia: ${selected.family.label}")
-                Text("Referencia educativa offline; los elementos superpesados pueden tener propiedades experimentales o aún no confirmadas.",
-                    style=MaterialTheme.typography.bodySmall,
-                    color=MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Text("Datos: nombres, símbolos, posiciones y familias. No se muestran masas o configuraciones electrónicas sin datos verificados.",
-            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun ElementTile(element: Element,onClick:()->Unit) {
-    val scheme=MaterialTheme.colorScheme
-    val background=when(element.family) {
-        ElementFamily.NOBLE->scheme.secondaryContainer
-        ElementFamily.HALOGEN->scheme.tertiaryContainer
-        ElementFamily.ALKALI->scheme.errorContainer
-        ElementFamily.ALKALINE->scheme.primaryContainer
-        ElementFamily.METALLOID->scheme.surfaceContainerHighest
-        ElementFamily.LANTHANIDE->scheme.secondaryContainer
-        ElementFamily.ACTINIDE->scheme.tertiaryContainer
-        else->scheme.surfaceContainerHigh
+    val tone=when(element.family) {
+        ElementFamily.NOBLE->Tone.VIOLET
+        ElementFamily.HALOGEN->Tone.CYAN
+        ElementFamily.ALKALI->Tone.RED
+        ElementFamily.ALKALINE->Tone.ORANGE
+        ElementFamily.METALLOID->Tone.GREEN
+        ElementFamily.LANTHANIDE->Tone.PINK
+        ElementFamily.ACTINIDE->Tone.CLAY
+        else->Tone.SLATE
     }
-    val foreground=when(element.family) {
-        ElementFamily.NOBLE,ElementFamily.LANTHANIDE->scheme.onSecondaryContainer
-        ElementFamily.HALOGEN,ElementFamily.ACTINIDE->scheme.onTertiaryContainer
-        ElementFamily.ALKALI->scheme.onErrorContainer
-        ElementFamily.ALKALINE->scheme.onPrimaryContainer
-        else->scheme.onSurface
-    }
+    val background=lerp(MaterialTheme.colorScheme.surfaceContainer,tone.from,if(LocalDark.current).32f else .24f)
+    val foreground=MaterialTheme.colorScheme.onSurface
     Column(
         modifier=Modifier.width(59.dp).height(66.dp)
             .background(background,RoundedCornerShape(8.dp))
@@ -159,6 +123,6 @@ private fun ElementTile(element: Element,onClick:()->Unit) {
     ) {
         Text("${element.atomicNumber}",style=MaterialTheme.typography.labelSmall,color=foreground)
         Text(element.symbol,fontSize=19.sp,fontWeight=FontWeight.Bold,color=foreground)
-        Text(element.name,fontSize=6.sp,maxLines=1,color=foreground)
+        Text(element.name,fontSize=8.sp,softWrap=false,maxLines=1,color=foreground)
     }
 }

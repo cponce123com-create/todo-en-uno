@@ -1,34 +1,23 @@
 package pe.todoenuno.documents
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,52 +53,30 @@ fun LabelDesignerScreen() {
             exporting=false
         }
     }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)
-    ){
-        Text("Generador de etiquetas",style=MaterialTheme.typography.headlineSmall,
-            fontWeight=FontWeight.Bold)
-        Text("Diseña una etiqueta y duplícala sobre hojas A4 listas para imprimir.",
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
-        @Composable fun field(label:String,value:String,onChanged:(String)->Unit){
-            OutlinedTextField(value=value,onValueChange={onChanged(it.take(70))},
-                modifier=Modifier.fillMaxWidth(),label={Text(label)},singleLine=true)
-        }
-        field("Nombre del producto",title){title=it}
-        field("Subtítulo",subtitle){subtitle=it}
-        field("Precio / texto destacado",price){price=it}
-        field("Código para QR (opcional)",code){code=it}
-        OutlinedTextField(value=quantity,onValueChange={quantity=it.filter(Char::isDigit).take(2)},
-            modifier=Modifier.fillMaxWidth(),label={Text("Cantidad de etiquetas (1–96)")},
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
-        Text("Plantilla",style=MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            LabelTheme.entries.forEach { option ->
-                FilterChip(selected=theme==option,onClick={theme=option},label={Text(option.title)})
+    ToolColumn {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(18.dp)) {
+            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                val ink=Color(0xFF192B58)
+                Text(title.ifBlank{"Producto"},style=MaterialTheme.typography.titleLarge,maxLines=1,
+                    color=if(theme==LabelTheme.COMMERCIAL)Color.White else ink,
+                    modifier=if(theme==LabelTheme.COMMERCIAL)Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF1E3D79)).padding(horizontal=10.dp,vertical=6.dp) else Modifier)
+                Text(subtitle,color=ink,maxLines=1)
+                Text(price,color=ink,style=MaterialTheme.typography.headlineSmall,maxLines=1)
+                if(code.isNotBlank())Text("Código: $code",color=ink,style=MaterialTheme.typography.labelSmall,maxLines=1)
             }
+            if(code.isNotBlank())Ico(Ph.qrCode,Modifier.align(Alignment.CenterEnd),56.dp,Color.Black)
         }
-        ElevatedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text("Vista previa aproximada",style=MaterialTheme.typography.labelSmall)
-                Text(title.ifBlank{"Producto"},style=MaterialTheme.typography.titleLarge,
-                    fontWeight=FontWeight.Bold)
-                Text(subtitle)
-                Text(price,color=MaterialTheme.colorScheme.primary,
-                    style=MaterialTheme.typography.titleMedium)
-                if(code.isNotBlank())Text("QR: $code",style=MaterialTheme.typography.bodySmall)
-                Text("Diseño ${theme.title} · 3 columnas × 8 filas por página",
-                    style=MaterialTheme.typography.bodySmall)
-            }
-        }
-        Button(
-            enabled=!exporting && count!=null && title.isNotBlank(),
-            onClick={status="";launcher.launch("Etiquetas-Todo-en-Uno.pdf")},
-            modifier=Modifier.fillMaxWidth()
-        ){Text(if(exporting)"Exportando…" else "Exportar etiquetas en PDF")}
-        if(status.isNotBlank())Text(status,color=MaterialTheme.colorScheme.primary)
-        Text("Exportación local mediante selector de archivos. No requiere permiso general de almacenamiento ni envía datos a Internet.",
-            color=MaterialTheme.colorScheme.onSurfaceVariant,
-            style=MaterialTheme.typography.bodySmall)
+        Picker(LabelTheme.entries,theme,label={it.title}){theme=it}
+        Field(title,{title=it.take(70)},"Nombre del producto",error=title.isBlank())
+        Field(subtitle,{subtitle=it.take(70)},"Descripción")
+        Field(price,{price=it.take(70)},"Precio o texto destacado")
+        Field(code,{code=it.take(70)},"Código para el QR (opcional)")
+        Field(quantity,{quantity=it.filter(Char::isDigit).take(2)},"Cantidad de etiquetas",
+            keyboard=KeyboardType.Number,error=count==null)
+        MainButton(if(exporting)"Creando PDF…" else "Guardar PDF para imprimir",Modifier.fillMaxWidth(),Ph.filePdf,
+            enabled=!exporting && count!=null && title.isNotBlank()) {status="";launcher.launch("Etiquetas-Todo-en-Uno.pdf")}
+        Note(if(count!=null)"Salen ${LabelLayout.pages(count)} hoja(s) A4 con 24 etiquetas cada una." else "Puedes crear entre 1 y 96 etiquetas.")
+        if(status.isNotBlank())Note(status)
     }
 }

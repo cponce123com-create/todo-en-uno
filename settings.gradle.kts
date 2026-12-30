@@ -24,3 +24,5 @@ include(":feature:education-tools")
 include(":feature:document-tools")
 
 include(":feature:games",":feature:personal-tools",":feature:peru-tools",":feature:readers")
+
+include(":core:design", ":core:alerts", ":feature:daily-tools")

@@ -1,39 +1,26 @@
 package pe.todoenuno.documents
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
+import androidx.compose.ui.layout.ContentScale
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,93 +67,75 @@ fun PhotoPdfComposerScreen() {
     val current=images.getOrNull(selected)
     LaunchedEffect(current?.uri) {
         thumbnail=null
-        if(current!=null)thumbnail=withContext(Dispatchers.IO){
-            runCatching {
-                context.contentResolver.openInputStream(current.uri)?.use{
-                    val opts=BitmapFactory.Options().apply{inSampleSize=8}
-                    BitmapFactory.decodeStream(it,null,opts)
-                }
-            }.getOrNull()
-        }
+        if(current!=null)thumbnail=withContext(Dispatchers.IO){runCatching{Photos.read(context,current.uri,900)}.getOrNull()}
     }
     fun change(update:(PhotoLayout)->PhotoLayout) {
         images=images.mapIndexed {i,old->if(i==selected)update(old) else old}
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Creador de PDF con fotos",style=MaterialTheme.typography.headlineSmall)
-        Text("Hasta 10 imágenes, con orden, rotación, zoom y ubicación por hoja A4.")
-        Button(onClick={pick.launch("image/*")},enabled=images.size<10){
-            Text("Añadir imágenes (${images.size}/10)")
-        }
-        if(images.isNotEmpty()) {
-            Text("Imágenes: toca una posición para editar",style=MaterialTheme.typography.titleSmall)
-            images.chunked(5).forEachIndexed {row,list->
-                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    list.forEachIndexed {column,_->
-                        val index=row*5+column
-                        FilterChip(selected=selected==index,onClick={selected=index},
-                            label={Text("${index+1}")})
+    fun move(by:Int) {
+        val to=selected+by
+        if(to !in images.indices)return
+        images=images.toMutableList().apply{add(to,removeAt(selected))}
+        selected=to
+    }
+    ToolColumn {
+        if(images.isEmpty()) {
+            EmptyState(Ph.filePdf,"Convierte tus fotos en un PDF","Hasta 10 fotos. Se procesan en tu teléfono.")
+            MainButton("Elegir fotos",Modifier.fillMaxWidth(),Ph.image){pick.launch("image/*")}
+        } else {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                images.forEachIndexed {index,_->
+                    val on=index==selected
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if(on)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable{selected=index},contentAlignment=Alignment.Center) {
+                        Text("${index+1}",color=if(on)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            style=MaterialTheme.typography.titleMedium)
                     }
                 }
+                if(images.size<PhotoPdfComposer.MAX_IMAGES)IconAction(Ph.plus,"Añadir fotos",filled=true){pick.launch("image/*")}
             }
-            Card(Modifier.fillMaxWidth()){
-                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(current!=null) {
+                Box(Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(18.dp)).background(Color.White),contentAlignment=Alignment.Center) {
                     val bmp=thumbnail
-                    if(bmp!=null && !bmp.isRecycled) {
-                        Image(bmp.asImageBitmap(),"Foto seleccionada",
-                            modifier=Modifier.fillMaxWidth().height(235.dp),
-                            contentScale=ContentScale.Fit)
-                    } else Text("Vista previa no disponible para este archivo.")
-                    Text("Imagen ${selected+1}",style=MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        TextButton(onClick={
-                            if(selected>0) {
-                                val a=images.toMutableList()
-                                val temp=a[selected-1]
-                                a[selected-1]=a[selected];a[selected]=temp
-                                images=a;selected--
-                            }
-                        }){Text("Anterior ↑")}
-                        TextButton(onClick={
-                            if(selected<images.lastIndex){
-                                val a=images.toMutableList()
-                                val temp=a[selected+1]
-                                a[selected+1]=a[selected];a[selected]=temp
-                                images=a;selected++
-                            }
-                        }){Text("Siguiente ↓")}
-                        TextButton(onClick={
-                            images=images.filterIndexed{i,_->i!=selected}
-                            selected=selected.coerceAtMost((images.size-1).coerceAtLeast(0))
-                        }){Text("Quitar")}
+                    if(bmp!=null)Image(bmp.asImageBitmap(),"Foto ${selected+1}",Modifier.fillMaxSize().graphicsLayer {
+                        val turned=current.rotation%180!=0
+                        // Mismo encaje que el PDF: al girar, la foto se ajusta a la nueva orientación.
+                        val w=if(turned)bmp.height.toFloat() else bmp.width.toFloat()
+                        val h=if(turned)bmp.width.toFloat() else bmp.height.toFloat()
+                        val fit=minOf(size.width/w,size.height/h)/minOf(size.width/bmp.width,size.height/bmp.height)
+                        scaleX=current.zoom*fit;scaleY=current.zoom*fit
+                        rotationZ=current.rotation.toFloat()
+                        translationX=current.horizontal*size.width*.35f
+                        translationY=current.vertical*size.height*.35f
+                    },contentScale=ContentScale.Fit)
+                    else CircularProgressIndicator()
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    IconAction(Ph.caretLeft,"Mover antes",filled=true,enabled=selected>0){move(-1)}
+                    IconAction(Ph.caretRight,"Mover después",filled=true,enabled=selected<images.lastIndex){move(1)}
+                    IconAction(Ph.arrowClockwise,"Girar",filled=true){change{it.copy(rotation=(it.rotation+90)%360)}}
+                    IconAction(Ph.arrowCounterClockwise,"Restablecer ajustes",filled=true){change{PhotoLayout(it.uri)}}
+                    IconAction(Ph.trash,"Quitar foto",filled=true){
+                        images=images.filterIndexed{i,_->i!=selected}
+                        selected=selected.coerceAtMost((images.size-1).coerceAtLeast(0))
                     }
-                    if(current!=null){
-                        Text("Escala: ${(current.zoom*100).toInt()} %")
-                        Slider(current.zoom,{v->change{it.copy(zoom=v)}},valueRange=.5f..2.5f)
-                        Text("Desplazamiento horizontal")
-                        Slider(current.horizontal,{v->change{it.copy(horizontal=v)}},valueRange=-1f..1f)
-                        Text("Desplazamiento vertical")
-                        Slider(current.vertical,{v->change{it.copy(vertical=v)}},valueRange=-1f..1f)
-                        TextButton(onClick={change{it.copy(rotation=(it.rotation+90)%360)}}){
-                            Text("Girar 90°")
+                }
+                Panel(spacing=2.dp) {
+                    listOf(Triple("Tamaño",current.zoom,.5f..2.5f),Triple("Horizontal",current.horizontal,-1f..1f),
+                        Triple("Vertical",current.vertical,-1f..1f)).forEachIndexed {index,(name,value,range)->
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(name,Modifier.width(88.dp),style=MaterialTheme.typography.labelLarge)
+                            Slider(value,{v->change{when(index){0->it.copy(zoom=v);1->it.copy(horizontal=v);else->it.copy(vertical=v)}}},valueRange=range)
                         }
                     }
                 }
             }
-            Text("Distribución",style=MaterialTheme.typography.titleMedium)
-            PhotoGrid.entries.forEach{type->
-                FilterChip(selected=type==grid,onClick={grid=type},label={Text(type.title)},
-                    modifier=Modifier.fillMaxWidth())
-            }
-            Button(onClick={export.launch("Fotos-Todo-en-Uno.pdf")},
-                enabled=!busy,modifier=Modifier.fillMaxWidth()){
-                Text(if(busy)"Exportando..." else "Crear y guardar PDF")
+            Picker(PhotoGrid.entries,grid,label={it.title}){grid=it}
+            MainButton(if(busy)"Creando PDF…" else "Guardar PDF",Modifier.fillMaxWidth(),Ph.filePdf,enabled=!busy){
+                export.launch("Fotos-Todo-en-Uno.pdf")
             }
         }
-        if(status.isNotBlank())Text(status,color=MaterialTheme.colorScheme.primary)
-        Text("Todas las imágenes se procesan en este teléfono. El PDF se guarda donde tú elijas. El editor ofrece un layout sencillo, no las funciones completas de Canva.",
-            style=MaterialTheme.typography.bodySmall,
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(status.isNotBlank())Note(status)
     }
 }

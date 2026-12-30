@@ -1,5 +1,21 @@
 package pe.todoenuno.peru
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import pe.todoenuno.design.*
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -7,27 +23,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
 import android.media.ToneGenerator
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import kotlin.math.sqrt
-import kotlin.random.Random
 
 @Composable
 fun ParanormalScreen() {
@@ -35,10 +31,8 @@ fun ParanormalScreen() {
     val manager=remember(context){context.getSystemService(Context.SENSOR_SERVICE) as SensorManager}
     val sensor=remember(manager){manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)}
     var field by remember { mutableStateOf<Float?>(null) }
-    var boardLetter by remember { mutableStateOf("INICIO") }
-    var pointerPosition by remember { mutableStateOf(Offset.Zero) }
+    var boardLetter by remember { mutableStateOf("–") }
     var boardHistory by remember { mutableStateOf("") }
-    var lamp by remember { mutableStateOf("APAGADA") }
     var light by remember { mutableIntStateOf(0) }
     var spiritText by remember { mutableStateOf("Silencio") }
     var soundEnabled by remember { mutableStateOf(false) }
@@ -60,85 +54,59 @@ fun ParanormalScreen() {
         if(sensor!=null) manager.registerListener(listener,sensor,SensorManager.SENSOR_DELAY_NORMAL)
         onDispose { manager.unregisterListener(listener) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text("Laboratorio paranormal",style=MaterialTheme.typography.headlineSmall)
-        Text("ENTRETENIMIENTO: estas funciones no detectan espíritus ni fenómenos sobrenaturales.",color=MaterialTheme.colorScheme.error)
-        Text("Campo magnético físico: "+(field?.let { "%.1f µT".format(it) } ?: "Sensor no disponible"))
-        Text("La lectura es del magnetómetro del móvil y puede variar por metales o aparatos eléctricos.")
-        HorizontalDivider()
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Checkbox(checked=soundEnabled,onCheckedChange={soundEnabled=it})
-            Text("Activar pitidos breves (volumen multimedia)")
-        }
-        Text("Sonidos opcionales y simulados; sin grabación de micrófono ni destellos.",style=MaterialTheme.typography.bodySmall)
-        Text("REM-POD virtual",style=MaterialTheme.typography.titleMedium)
-        Text("Indicador luminoso simulado: nivel $light de 4")
-        Button(onClick={light=Random.nextInt(0,5);beep()}){Text("Generar respuesta luminosa simulada")}
-        HorizontalDivider()
-        Text("Spirit box simulada",style=MaterialTheme.typography.titleMedium)
-        Text(spiritText)
-        Button(onClick={
-            spiritText=listOf("…ruido blanco…","¿Hola?","…interferencia…","Aquí","…silencio…","Tal vez").random()
-            beep()
-        }){Text("Simular barrido de voces")}
-        Text("Las frases se generan aleatoriamente; no provienen de una comunicación real.",style=MaterialTheme.typography.bodySmall)
-        HorizontalDivider()
-        Text("Tablero Ouija virtual",style=MaterialTheme.typography.titleMedium)
-        Text("Juego recreativo: selecciona letras o genera movimientos aleatorios. No detecta espíritus.")
-        Text("Indicador: $boardLetter",style=MaterialTheme.typography.titleLarge)
-        Box(Modifier.fillMaxWidth().height(72.dp)
-            .background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(12.dp))
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed=false)
-                        do {
-                            val event=awaitPointerEvent(PointerEventPass.Main)
-                            val active=event.changes.filter { it.pressed }
-                            if(active.isNotEmpty()) {
-                                val x=active.map { it.position.x }.average().toFloat()
-                                val y=active.map { it.position.y }.average().toFloat()
-                                pointerPosition=Offset(x,y)
+    var part by rememberSaveable { mutableIntStateOf(0) }
+    ToolColumn {
+        Note("Solo es un juego. Nada de esto detecta espíritus: las respuestas salen al azar.")
+        Picker(listOf(0,1,2,3),part,label={listOf("Tablero","Radio","Sensor","Luz")[it]},
+            icon={listOf(Ph.ghost,Ph.broadcast,Ph.magnet,Ph.flashlight)[it]}){part=it}
+        when(part) {
+            0 -> {
+                Text(boardLetter,Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=64.sp,lineHeight=72.sp,
+                    fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+                Text(boardHistory.ifBlank{"Haz una pregunta y mueve el indicador"},Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
+                fun mark(value:String) {boardLetter=value;boardHistory=(boardHistory+value).takeLast(60)}
+                Panel(padding=10.dp,spacing=5.dp) {
+                    listOf("ABCDEFG","HIJKLMN","OPQRSTU","VWXYZ").forEach { row ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            row.forEach { letter ->
+                                val on=boardLetter==letter.toString()
+                                Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(if(on)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .clickable{mark(letter.toString())},contentAlignment=Alignment.Center) {
+                                    Text(letter.toString(),color=if(on)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                }
                             }
-                        } while(event.changes.any { it.pressed })
+                        }
+                    }
                 }
-            },contentAlignment=Alignment.Center) {
-            Text("Arrastra el indicador: ${pointerPosition.x.toInt()}, ${pointerPosition.y.toInt()}")
-        }
-        listOf("ABCDEFGHI","JKLMNOPQR","STUVWXYZ").forEach { letters ->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                letters.forEach { letter ->
-                    Box(
-                        Modifier.weight(1f).height(42.dp).background(MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(6.dp))
-                            .clickable { boardLetter=letter.toString();boardHistory=(boardHistory+letter).takeLast(100) },
-                        contentAlignment=Alignment.Center
-                    ) { Text(letter.toString(),style=MaterialTheme.typography.labelSmall) }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    listOf("SÍ","NO","ADIÓS").forEach { word -> SoftButton(word,Modifier.weight(1f)){mark(" $word ")} }
                 }
+                MainButton("Mover al azar",Modifier.fillMaxWidth(),Ph.shuffle){mark(('A'..'Z').random().toString());beep()}
+                TextButton({boardHistory="";boardLetter="–"}){Text("Limpiar")}
+            }
+            1 -> {
+                Text(spiritText,Modifier.fillMaxWidth().padding(vertical=30.dp),textAlign=TextAlign.Center,style=MaterialTheme.typography.headlineMedium)
+                MainButton("Barrer frecuencias",Modifier.fillMaxWidth(),Ph.broadcast) {
+                    spiritText=listOf("…ruido blanco…","¿Hola?","…interferencia…","Aquí","…silencio…","Tal vez","Vete","Hace frío").random()
+                    beep()
+                }
+                SwitchRow("Pitidos",soundEnabled){soundEnabled=it}
+            }
+            2 -> {
+                Gauge(((field?:0f)/200f),Modifier.fillMaxWidth().height(260.dp)) {
+                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                        Readout(field?.let{"%.0f".format(it)}?:"–",size=60.sp);Text("µT")
+                    }
+                }
+                Text(if(field==null)"Tu teléfono no tiene este sensor" else "Lectura real del sensor magnético. Cambia con metales y aparatos eléctricos.",
+                    color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else -> {
+                val colors=listOf(Color(0xFFB00020),Color(0xFF1238C9),Color(0xFF0B7A3B),Color(0xFF6A1B9A))
+                Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(28.dp)).background(colors[light%4]))
+                MainButton("Cambiar color",Modifier.fillMaxWidth(),Ph.palette){light++}
             }
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Button(onClick={boardLetter="SÍ";boardHistory=(boardHistory+" SÍ").takeLast(100)}) { Text("SÍ") }
-            Button(onClick={boardLetter="NO";boardHistory=(boardHistory+" NO").takeLast(100)}) { Text("NO") }
-            Button(onClick={boardLetter="ADIÓS";boardHistory=(boardHistory+" ADIÓS").takeLast(100)}) { Text("ADIÓS") }
-        }
-        Button(onClick={
-            val letter=('A'..'Z').random()
-            boardLetter=letter.toString()
-            boardHistory=(boardHistory+letter).takeLast(100)
-        }) { Text("Mover indicador al azar") }
-        Text("Secuencia: "+boardHistory.ifBlank { "Sin movimientos" })
-        Button(onClick={boardHistory="";boardLetter="INICIO"}) { Text("Reiniciar tablero") }
-        HorizontalDivider()
-        Text("Luz de pantalla",style=MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Button(onClick={lamp="ROJA"}) { Text("Roja") }
-            Button(onClick={lamp="AZUL"}) { Text("Azul") }
-            Button(onClick={lamp="APAGADA"}) { Text("Apagar") }
-        }
-        if(lamp!="APAGADA") Box(
-            Modifier.fillMaxWidth().height(110.dp).background(if(lamp=="ROJA")Color.Red else Color.Blue),
-            contentAlignment=Alignment.Center
-        ) { Text("Luz $lamp",color=Color.White) }
-        Text("Las luces son estáticas, sin destellos.",style=MaterialTheme.typography.bodySmall)
-        Text("El indicador sigue el punto medio de los dedos que tocan el área; es un juego simulado y no detecta entidades.",style=MaterialTheme.typography.bodySmall)
     }
 }

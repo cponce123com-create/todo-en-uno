@@ -2,7 +2,6 @@ package pe.todoenuno.documents
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -10,7 +9,6 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import java.io.OutputStream
-import kotlin.math.max
 import kotlin.math.min
 
 data class PhotoLayout(
@@ -55,7 +53,7 @@ object PhotoPdfComposer {
                     val row=slot/grid.columns
                     val rect=RectF(margin+col*(width+gap),margin+row*(height+gap),
                         margin+col*(width+gap)+width,margin+row*(height+gap)+height)
-                    val bitmap=readSampled(context,image.uri)
+                    val bitmap=Photos.read(context,image.uri,2000)
                     try {draw(canvas,bitmap,rect,image)} finally {bitmap.recycle()}
                 }
                 pdf.finishPage(page)
@@ -63,19 +61,6 @@ object PhotoPdfComposer {
             pdf.writeTo(out)
         }finally{pdf.close()}
         return count
-    }
-    private fun readSampled(context:Context,uri:Uri):Bitmap {
-        val resolver=context.contentResolver
-        val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-        resolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}
-            ?:error("No se pudo leer la fotografía")
-        require(bounds.outWidth>0 && bounds.outHeight>0){"Imagen no válida"}
-        var sample=1
-        while(max(bounds.outWidth,bounds.outHeight)/sample>2000)sample*=2
-        val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888}
-        return resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it,null,options)
-        }?:error("El archivo de imagen no es compatible")
     }
     private fun draw(c:Canvas,bmp:Bitmap,rect:RectF,model:PhotoLayout){
         val saved=c.save()
