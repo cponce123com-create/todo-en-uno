@@ -46,7 +46,7 @@ adb shell uiautomator dump /sdcard/drawer.xml
 adb pull /sdcard/drawer.xml demo-output/
 python3 - <<'PY'
 import subprocess,xml.etree.ElementTree as ET,re
-def tap(label, required=True):
+def tap(label, required=True, hold=False):
     subprocess.run(['adb','shell','uiautomator','dump','/sdcard/state.xml'],check=True,stdout=subprocess.DEVNULL)
     subprocess.run(['adb','pull','/sdcard/state.xml','demo-output/state.xml'],check=True,stdout=subprocess.DEVNULL)
     root=ET.parse('demo-output/state.xml')
@@ -54,16 +54,18 @@ def tap(label, required=True):
         if label.lower() in (el.get('text','')+' '+el.get('content-desc','')).lower():
             nums=list(map(int,re.findall(r'\d+',el.get('bounds',''))))
             if len(nums)==4:
-                subprocess.run(['adb','shell','input','tap',str((nums[0]+nums[2])//2),str((nums[1]+nums[3])//2)],check=True)
+                x=str((nums[0]+nums[2])//2); y=str((nums[1]+nums[3])//2)
+                action=['swipe',x,y,x,y,'1200'] if hold else ['tap',x,y]
+                subprocess.run(['adb','shell','input']+action,check=True)
                 return True
     if required: raise RuntimeError('No se encontró '+label)
     return False
 import time
 tap('Downloads')
 time.sleep(4)
-tap('Audio-de-prueba')
+tap('Audio-de-prueba',hold=True)
 time.sleep(3)
-tap('Open',False)
+tap('Open')
 time.sleep(3)
 PY
 sleep 6
