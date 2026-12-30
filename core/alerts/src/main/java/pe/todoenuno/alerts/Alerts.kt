@@ -14,6 +14,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.AtomicFile
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -109,6 +110,18 @@ object Alerts {
         }
         all(context).filter { it.enabled }.forEach { schedule(context, it) }
         pending.forEach { show(context, it, late = true) }
+    }
+
+    /** Permite solicitar el acceso especial y volver a programar los avisos pendientes. */
+    fun canScheduleExactly(context: Context): Boolean = Build.VERSION.SDK_INT < 31 ||
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+
+    fun exactAlarmSettings(context: Context): Intent =
+        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+
+    fun reschedulePending(context: Context) {
+        val now = System.currentTimeMillis()
+        all(context).filter { it.enabled && it.at > now }.forEach { schedule(context, it) }
     }
 
     // ---- Alarmas -------------------------------------------------------------------------
