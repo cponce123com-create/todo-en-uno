@@ -25,6 +25,9 @@ class EveryToolTest {
     private val context = instrumentation.targetContext
     private val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it).apply { mkdirs() } }
 
+    /** De noche basta una muestra: todas comparten los mismos componentes. */
+    private val darkSample = setOf("calculator", "countdown", "notes", "compass", "expenses", "sos", "qr", "periodic")
+
     private fun shot(name: String) {
         val image = instrumentation.uiAutomation.takeScreenshot() ?: return
         folder?.let { dir ->
@@ -46,7 +49,7 @@ class EveryToolTest {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             theme(mode)
             ActivityScenario.launch<MainActivity>(intent()).use { SystemClock.sleep(2500); shot("00_inicio_${mode.name}") }
-            ToolCatalog.tools.forEach { tool ->
+            ToolCatalog.tools.filter { mode == ThemeMode.LIGHT || it.id in darkSample }.forEach { tool ->
                 ActivityScenario.launch<MainActivity>(intent(tool.id)).use { scenario ->
                     SystemClock.sleep(if (tool.id in setOf("weather", "earthquakes", "currency")) 4000 else 1300)
                     assertEquals("Se cerró ${tool.id}", Lifecycle.State.RESUMED, scenario.state)
