@@ -46,7 +46,7 @@ object ToolRouting {
     private val daily = setOf("sos", "reminders", "lists", "expenses", "readaloud", "decide")
     private val camera = setOf("mirror", "magnifier", "qrscan","laserlevel")
     private val educational = setOf("periodic", "physics", "triangles")
-    private val games = setOf("snake","blocks","shooter","2048","breakout","fifteen")
+    private val games = setOf("snake", "breakout", "shooter", "race", "llama", "hockey", "2048", "blocks", "mines", "sudoku", "solitaire", "four")
     private val personal = setOf("notes","idvault","paintmix")
     private val peruvian = setOf("earthquakes","constitution","weather")
     private val reading = setOf("bible","recipes")

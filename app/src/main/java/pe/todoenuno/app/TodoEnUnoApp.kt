@@ -16,10 +16,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import pe.todoenuno.design.*
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -47,16 +44,21 @@ import pe.todoenuno.catalog.ToolCatalog
 import pe.todoenuno.catalog.ToolCategory
 import pe.todoenuno.catalog.ToolDefinition
 import pe.todoenuno.catalog.ToolFilters
+import pe.todoenuno.games.GameHost
+import pe.todoenuno.games.GamesHub
+import pe.todoenuno.games.GamesScreen
 
 private enum class Tab(val title: String, val icon: Int, val active: Int, val tag: String, val route: Any) {
     HOME("Inicio", Ph.house, Ph.houseFill, "tab_home", HomeRoute),
     ALL("Herramientas", Ph.squaresFour, Ph.squaresFourFill, "tab_all", AllToolsRoute),
+    GAMES("Juegos", Ph.gameController, Ph.gameControllerFill, "tab_games", GamesRoute),
     FAVORITES("Favoritos", Ph.star, Ph.starFill, "tab_favorites", FavoritesRoute),
     SETTINGS("Ajustes", Ph.gearSix, Ph.gearSixFill, "tab_settings", SettingsRoute);
 
     fun matches(destination: NavDestination?): Boolean = when (this) {
         HOME -> destination?.hasRoute<HomeRoute>()
         ALL -> destination?.hasRoute<AllToolsRoute>()
+        GAMES -> destination?.hasRoute<GamesRoute>()
         FAVORITES -> destination?.hasRoute<FavoritesRoute>()
         SETTINGS -> destination?.hasRoute<SettingsRoute>()
     } == true
@@ -86,7 +88,9 @@ fun TodoEnUnoApp(requested: String? = null, onRequestHandled: () -> Unit = {}) {
             onRequestHandled()
         }
     }
-    Scaffold(bottomBar = {
+    // Los juegos usan toda la pantalla, también detrás de la cámara frontal.
+    val playing = entry?.takeIf { it.destination.hasRoute<ToolRoute>() }?.toRoute<ToolRoute>()?.id?.let(ToolRouting::domain) == ToolDomain.GAMES
+    Scaffold(contentWindowInsets = if (playing) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets, bottomBar = {
         if (current != null) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
             Tab.entries.forEach { tab ->
                 val on = tab == current
@@ -105,9 +109,13 @@ fun TodoEnUnoApp(requested: String? = null, onRequestHandled: () -> Unit = {}) {
             enterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 12 } }, exitTransition = { fadeOut(tween(120)) },
             popEnterTransition = { fadeIn(tween(200)) }, popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { it / 12 } }) {
             composable<HomeRoute> {
-                HomeScreen(model, ::open) { category -> model.clearSearch(); model.onCategorySelected(category.name); go(Tab.ALL) }
+                HomeScreen(model, ::open) { category ->
+                    model.clearSearch()
+                    if (category == ToolCategory.JUEGOS) go(Tab.GAMES) else { model.onCategorySelected(category.name); go(Tab.ALL) }
+                }
             }
             composable<AllToolsRoute> { CatalogScreen(CatalogMode.ALL, model, ::open) }
+            composable<GamesRoute> { GamesHub(::open) }
             composable<FavoritesRoute> { CatalogScreen(CatalogMode.FAVORITES, model, ::open) }
             composable<SettingsRoute> { SettingsScreen() }
             composable<ToolRoute> { back ->
@@ -185,17 +193,13 @@ private fun FavoriteStar(tool: ToolDefinition, on: Boolean, toggle: () -> Unit) 
 @Composable
 private fun ToolDetail(id: String, model: HomeViewModel, onClose: () -> Unit, onInfo: () -> Unit) {
     val tool = ToolCatalog.find(id)
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
     val favorites by model.favorites.collectAsState()
-    val isGame = ToolRouting.domain(id) == ToolDomain.GAMES
+    if (tool != null && ToolRouting.domain(id) == ToolDomain.GAMES) {
+        GamesScreen(id, GameHost(id in favorites, { model.toggleFavorite(id) }, onInfo, onClose))
+        return
+    }
     // La flecha hace lo mismo que «atrás»: primero cierra lo que esté abierto dentro de la herramienta.
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    DisposableEffect(activity, isGame) {
-        val previous = activity?.requestedOrientation
-        if (isGame) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        onDispose { if (isGame && previous != null) activity?.requestedOrientation = previous }
-    }
     if (tool == null) {
         Column(Modifier.fillMaxSize()) {
             IconAction(Ph.arrowLeft, "Volver", onClick = onClose)
@@ -205,7 +209,7 @@ private fun ToolDetail(id: String, model: HomeViewModel, onClose: () -> Unit, on
     }
     ToneTheme(ToolVisuals.tone(tool)) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = if (isGame) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Ph.arrowLeft, "Volver") { back?.onBackPressed() ?: onClose() }
                 Text(tool.title, Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 FavoriteStar(tool, tool.id in favorites) { model.toggleFavorite(tool.id) }
@@ -238,10 +242,4 @@ private fun ToolGuide(id: String, onBack: () -> Unit) {
             }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> if (baseContext === this) null else baseContext.findActivity()
-    else -> null
 }
