@@ -14,6 +14,7 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.AtomicFile
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -111,6 +112,18 @@ object Alerts {
         pending.forEach { show(context, it, late = true) }
     }
 
+    /** Permite solicitar el acceso especial y volver a programar los avisos pendientes. */
+    fun canScheduleExactly(context: Context): Boolean = Build.VERSION.SDK_INT < 31 ||
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+
+    fun exactAlarmSettings(context: Context): Intent =
+        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+
+    fun reschedulePending(context: Context) {
+        val now = System.currentTimeMillis()
+        all(context).filter { it.enabled && it.at > now }.forEach { schedule(context, it) }
+    }
+
     // ---- Alarmas -------------------------------------------------------------------------
 
     private fun intent(context: Context, id: Int): PendingIntent = PendingIntent.getBroadcast(
@@ -202,6 +215,7 @@ class AlertReceiver : BroadcastReceiver() {
 class RestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> if (Alerts.canScheduleExactly(context)) Alerts.reschedulePending(context)
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> Alerts.restore(context)
         }

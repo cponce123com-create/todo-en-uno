@@ -45,16 +45,21 @@ jobs:
       - name: Preparar firma fija
         env:
           CLAVE_APP: ${{ secrets.CLAVE_APP }}
+          TODO_DEBUG_KEY_PASSWORD: ${{ secrets.TODO_DEBUG_KEY_PASSWORD }}
         run: |
-          if [ -n "$CLAVE_APP" ]; then
+          if [ -n "$CLAVE_APP" ] && [ -n "$TODO_DEBUG_KEY_PASSWORD" ]; then
             echo "$CLAVE_APP" | base64 -d > "$RUNNER_TEMP/clave.keystore"
             echo "CLAVE_ARCHIVO=$RUNNER_TEMP/clave.keystore" >> "$GITHUB_ENV"
           else
-            echo "::warning::Sin CLAVE_APP: este APK no podrá actualizar a otro instalado antes."
+            echo "::warning::Sin CLAVE_APP o TODO_DEBUG_KEY_PASSWORD: se usará la firma debug del ejecutor."
           fi
       - name: Compilar
+        env:
+          TODO_DEBUG_KEY_PASSWORD: ${{ secrets.TODO_DEBUG_KEY_PASSWORD }}
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue
       - name: Pruebas y Lint
+        env:
+          TODO_DEBUG_KEY_PASSWORD: ${{ secrets.TODO_DEBUG_KEY_PASSWORD }}
         run: ./gradlew :core:catalog:test testDebugUnitTest lintDebug --no-daemon --continue
       - name: Conservar informes Lint y JUnit
         if: always()
@@ -76,7 +81,7 @@ jobs:
           retention-days: 14
 
   ui-tests:
-    name: Pruebas instrumentadas en emulador API 35
+    name: Pruebas instrumentadas en emulador API 36
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -105,7 +110,7 @@ jobs:
       - name: Ejecutar ComposeTestRule en emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: default
           arch: x86_64
           profile: pixel_2

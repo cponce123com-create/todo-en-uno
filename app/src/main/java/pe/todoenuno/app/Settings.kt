@@ -16,6 +16,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import pe.todoenuno.design.*
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.semantics.Role
@@ -80,7 +82,8 @@ fun SettingsScreen() {
         SectionTitle("Acerca de")
         Panel {
             Text("Todo en Uno ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-            Text("${ToolCatalog.tools.size} herramientas. Sin anuncios y sin cuentas. Tus datos se quedan en este teléfono.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${ToolCatalog.tools.size} herramientas. Sin anuncios y sin cuentas. Algunas funciones consultan servicios externos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/cponce123com-create/todo-en-uno/blob/codex/politica-privacidad-play/docs/POLITICA_DE_PRIVACIDAD.md"))) }) { Text("Política de privacidad") }
             TextButton({ licenses = true }) { Text("Créditos y licencias") }
         }
     }

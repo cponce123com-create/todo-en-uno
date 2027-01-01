@@ -57,8 +57,13 @@ fun RemindersScreen() {
     var alerts by remember { mutableStateOf(Alerts.reminders(context)) }
     var editing by remember { mutableStateOf<Alert?>(null) }
     var allowed by remember { mutableStateOf(Alerts.canNotify(context)) }
+    var exact by remember { mutableStateOf(Alerts.canScheduleExactly(context)) }
+    val exactRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        exact = Alerts.canScheduleExactly(context)
+        if (exact) Alerts.reschedulePending(context)
+    }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = Alerts.canNotify(context) }
-    LaunchedEffect(Unit) { while (true) { delay(5_000); alerts = Alerts.reminders(context); allowed = Alerts.canNotify(context) } }
+    LaunchedEffect(Unit) { while (true) { delay(5_000); alerts = Alerts.reminders(context); allowed = Alerts.canNotify(context); exact = Alerts.canScheduleExactly(context) } }
     fun askNotices() {
         if (Build.VERSION.SDK_INT >= 33) request.launch(Manifest.permission.POST_NOTIFICATIONS)
         else context.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -79,9 +84,12 @@ fun RemindersScreen() {
         if (!allowed && alerts.isNotEmpty()) Panel(onClick = { askNotices() }, color = MaterialTheme.colorScheme.errorContainer) {
             Text("Tus recordatorios no sonarán hasta que permitas las notificaciones. Toca aquí para activarlas.", color = MaterialTheme.colorScheme.onErrorContainer)
         }
+        if (!exact && Build.VERSION.SDK_INT >= 31) Panel(onClick = { runCatching { exactRequest.launch(Alerts.exactAlarmSettings(context)) } }) {
+            Text("Para recibir los avisos a la hora indicada, activa las alarmas y recordatorios. Sin este permiso pueden llegar tarde.")
+        }
         val now = System.currentTimeMillis()
         val (next, past) = alerts.partition { it.enabled && it.at > now }
-        if (alerts.isEmpty()) EmptyState(Ph.bellRinging, "Nada pendiente", "Pagos, medicinas, reuniones o cumpleaños: te avisamos a la hora exacta.")
+        if (alerts.isEmpty()) EmptyState(Ph.bellRinging, "Nada pendiente", "Pagos, medicinas, reuniones o cumpleaños: guarda aquí tus recordatorios.")
         next.sortedBy { it.at }.forEach { ReminderCard(it, Ph.bellRinging) { editing = it } }
         if (past.isNotEmpty()) {
             SectionTitle("Ya pasaron") {

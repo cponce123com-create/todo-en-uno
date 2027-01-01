@@ -12,20 +12,20 @@ android {
     defaultConfig {
         applicationId = "pe.todoenuno.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 10
-        versionName = "1.0.0"
+        versionCode = 12
+        versionName = "1.0.2"
     }
 
     // Con el secreto CLAVE_APP todas las compilaciones comparten firma y se actualizan sin desinstalar.
-    // Lo que protege la firma es el archivo, que nunca está en el repositorio; la contraseña no es secreta.
+    // La contraseña de la clave de pruebas se obtiene solo de una variable privada.
     val keyFile = System.getenv("CLAVE_ARCHIVO")?.takeIf { it.isNotBlank() && file(it).exists() }
     if (keyFile != null) signingConfigs.create("fija") {
         storeFile = file(keyFile)
-        storePassword = "todoenuno"
+        storePassword = requireNotNull(System.getenv("TODO_DEBUG_KEY_PASSWORD"))
         keyAlias = "todoenuno"
-        keyPassword = "todoenuno"
+        keyPassword = requireNotNull(System.getenv("TODO_DEBUG_KEY_PASSWORD"))
     }
 
     buildTypes {
