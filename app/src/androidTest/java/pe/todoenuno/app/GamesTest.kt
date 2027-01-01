@@ -53,8 +53,8 @@ class GamesTest {
     private fun find(text: String, wait: Long = 8000): Rect? {
         val limit = SystemClock.uptimeMillis() + wait
         do {
-            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
-            search(automation.rootInActiveWindow, text)?.let { return Rect().apply(it::getBoundsInScreen) }
+            // refresh() descarta los nodos que ya no están en pantalla.
+            search(automation.rootInActiveWindow, text)?.takeIf { it.refresh() }?.let { return Rect().apply(it::getBoundsInScreen) }
             SystemClock.sleep(150)
         } while (SystemClock.uptimeMillis() < limit)
         return null
