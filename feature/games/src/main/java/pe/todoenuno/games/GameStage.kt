@@ -129,9 +129,9 @@ internal fun <T> MenuChoice(play: Play, options: List<T>, selected: T, label: (T
 }
 
 @Composable
-private fun BigButton(play: Play, text: String, icon: Int, soft: Boolean = false, onClick: () -> Unit) {
+private fun BigButton(play: Play, text: String, icon: Int, modifier: Modifier = Modifier.fillMaxWidth(), soft: Boolean = false, onClick: () -> Unit) {
     val ink = if (soft) Color.White else play.info.ink
-    Row(Modifier.fillMaxWidth().height(if (soft) 50.dp else 58.dp).clip(RoundedCornerShape(20.dp)).background(if (soft) Color.White.copy(alpha = .14f) else play.info.accent)
+    Row(modifier.height(if (soft) 50.dp else 58.dp).clip(RoundedCornerShape(20.dp)).background(if (soft) Color.White.copy(alpha = .14f) else play.info.accent)
         .clickable(role = Role.Button, onClick = onClick), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         Ico(icon, size = 22.dp, tint = ink)
         Text(text, color = ink, style = if (soft) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
@@ -158,23 +158,26 @@ private fun GameMenu(play: Play, resumable: Boolean, onNew: () -> Unit, options:
     Box(Modifier.fillMaxSize().then(if (solid) Modifier.background(Brush.verticalGradient(listOf(info.sky, info.ground))) else Modifier.background(Color(0xE8070B1A)))
         // El menú tapa el tablero: los toques no deben llegar debajo.
         .pointerInput(Unit) { detectTapGestures { } }.windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val body: @Composable ColumnScope.() -> Unit = {
+        val body: @Composable ColumnScope.(Boolean) -> Unit = { wide ->
+            // En horizontal hay poca altura: los botones secundarios van uno al lado del otro.
+            val pair: @Composable (@Composable (Modifier) -> Unit, @Composable (Modifier) -> Unit) -> Unit = { one, two ->
+                if (wide) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { one(Modifier.weight(1f)); two(Modifier.weight(1f)) }
+                else { one(Modifier.fillMaxWidth()); two(Modifier.fillMaxWidth()) }
+            }
             when {
                 end != null -> {
-                    Ico(if (end.won) Ph.trophy else Ph.flag, size = 64.dp, tint = info.accent)
+                    Ico(if (end.won) Ph.trophy else Ph.flag, size = if (wide) 44.dp else 64.dp, tint = info.accent)
                     Text(end.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                     if (end.detail.isNotEmpty()) Text(end.detail, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = .85f), textAlign = TextAlign.Center)
                     if (play.record) Text("¡Nuevo récord!", Modifier.clip(CircleShape).background(info.accent).padding(horizontal = 16.dp, vertical = 6.dp), color = info.ink, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
                     BigButton(play, "Jugar otra vez", Ph.arrowCounterClockwise, onClick = onNew)
-                    BigButton(play, "Menú del juego", Ph.list, soft = true) { play.phase = Phase.MENU }
-                    BigButton(play, "Salir", Ph.signOut, soft = true, onClick = host.onExit)
+                    pair({ BigButton(play, "Menú del juego", Ph.list, it, soft = true) { play.phase = Phase.MENU } }, { BigButton(play, "Salir", Ph.signOut, it, soft = true, onClick = host.onExit) })
                 }
                 paused -> {
                     Text("En pausa", style = MaterialTheme.typography.headlineMedium)
                     BigButton(play, "Continuar", Ph.play) { play.phase = Phase.PLAYING }
-                    BigButton(play, "Empezar de nuevo", Ph.arrowCounterClockwise, soft = true, onClick = onNew)
-                    BigButton(play, "Salir", Ph.signOut, soft = true, onClick = host.onExit)
+                    pair({ BigButton(play, "Empezar de nuevo", Ph.arrowCounterClockwise, it, soft = true, onClick = onNew) }, { BigButton(play, "Salir", Ph.signOut, it, soft = true, onClick = host.onExit) })
                     Toggles(play, handed)
                 }
                 else -> {
@@ -199,11 +202,11 @@ private fun GameMenu(play: Play, resumable: Boolean, onNew: () -> Unit, options:
             if (maxWidth > maxHeight) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
                 if (solid) Box(Modifier.weight(.85f).fillMaxHeight().padding(top = 56.dp, bottom = 16.dp), Alignment.Center) { GameCover(info, Modifier.aspectRatio(1.25f).clip(RoundedCornerShape(30.dp))) }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 18.dp).wrapContentWidth().widthIn(max = 420.dp),
-                    Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally, body)
+                    Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { body(true) }
             } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 60.dp, bottom = 24.dp).wrapContentWidth().widthIn(max = 440.dp),
                 Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 if (solid) GameCover(info, Modifier.fillMaxWidth(.74f).aspectRatio(1.25f).clip(RoundedCornerShape(30.dp)))
-                body()
+                body(false)
             }
         }
         if (solid) Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

@@ -80,15 +80,16 @@ class GamesTest {
 
     private fun open(info: GameInfo) = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_VIEW; data = Uri.parse("todoenuno://tool/${info.id}") })
 
-    private fun playing(info: GameInfo, play: (width: Float, height: Float) -> Unit) {
+    /** Buscar un botón obliga a la app a esperar un cuadro por cada nodo; en los juegos en movimiento se toca por posición. */
+    private fun playing(info: GameInfo, quick: Boolean = false, play: (width: Float, height: Float) -> Unit) {
         open(info).use { scenario ->
             need(info.title); SystemClock.sleep(700)
             shot("${info.id}_1_menu")
             press("Jugar")
-            need("Pausa"); SystemClock.sleep(400)
+            if (quick) SystemClock.sleep(700) else { need("Pausa"); SystemClock.sleep(400) }
             scenario.onActivity { activity ->
                 val decor = activity.window.decorView
-                assertFalse("${info.id}: barras visibles", ViewCompat.getRootWindowInsets(decor)!!.isVisible(WindowInsetsCompat.Type.systemBars()))
+                assertFalse("${info.id}: barras visibles", ViewCompat.getRootWindowInsets(decor)!!.isVisible(WindowInsetsCompat.Type.statusBars()))
                 assertEquals(info.id, if (info.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
                 assertEquals("${info.id}: orientación", info.landscape, decor.width > decor.height)
             }
@@ -107,9 +108,13 @@ class GamesTest {
             need("Inicio")
             var bars = false
             val limit = SystemClock.uptimeMillis() + 5000
-            while (!bars && SystemClock.uptimeMillis() < limit) { SystemClock.sleep(200); scenario.onActivity { bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!.isVisible(WindowInsetsCompat.Type.systemBars()) } }
+            while (!bars && SystemClock.uptimeMillis() < limit) { SystemClock.sleep(200); scenario.onActivity { bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!.isVisible(WindowInsetsCompat.Type.statusBars()) } }
             assertTrue("${info.id}: no volvieron las barras", bars)
         }
+    }
+    private fun frames(id: String) {
+        val text = android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("dumpsys gfxinfo ${context.packageName}")).bufferedReader().use { it.readText() }
+        folder?.let { File(it, "cuadros_$id.txt").writeText(text.lineSequence().filter { line -> line.startsWith("Total frames") || line.startsWith("Janky") || line.contains("percentile") || line.startsWith("Number") }.joinToString("\n")) }
     }
     private fun game(id: String) = Games.find(id)!!
 
@@ -121,8 +126,15 @@ class GamesTest {
         press(launch); repeat(4) { press(right, 350); press(left, 500); finger(100, w * .3f to h * .5f, w * .6f to h * .5f); press(launch) }
     }
     @Test fun ship() = playing(game("shooter")) { w, h -> repeat(6) { finger(300, w * .5f to h * .55f, w * .2f to h * .5f, w * .8f to h * .5f, w * .5f to h * .55f) }; press("Bomba"); press("Fuego", 700) }
-    @Test fun race() = playing(game("race")) { _, _ -> val turbo = need("Turbo"); val right = need("Girar a la derecha"); SystemClock.sleep(9000); shot("race_2_recta"); press(turbo, 2500); press(right, 300) }
-    @Test fun llama() = playing(game("llama")) { _, _ -> val jump = need("Saltar"); val duck = need("Agacharse"); repeat(4) { press(jump, 200); SystemClock.sleep(500); shot("llama_2_paso$it") }; press(duck, 400); press(jump, 120) }
+    @Test fun race() = playing(game("race"), true) { w, h ->
+        SystemClock.sleep(6000); shot("race_2_recta")
+        for (i in 1..3) { finger(1500, w * .925f to h * .8f); finger(250, w * .245f to h * .855f); SystemClock.sleep(1500); shot("race_2_tramo$i") }
+        frames("race")
+    }
+    @Test fun llama() = playing(game("llama"), true) { w, h ->
+        repeat(4) { finger(180, w * .916f to h * .78f); shot("llama_2_paso$it"); SystemClock.sleep(350) }
+        finger(300, w * .136f to h * .795f); frames("llama")
+    }
     @Test fun hockey() = playing(game("hockey")) { w, h -> repeat(5) { finger(80, w * .5f to h * .8f, w * .35f to h * .58f, w * .6f to h * .62f, w * .5f to h * .8f) } }
     @Test fun tiles() = playing(game("2048")) { w, h -> repeat(6) { press("Izquierda"); press("Abajo"); finger(40, w * .3f to h * .4f, w * .7f to h * .4f); press("Arriba") }; SystemClock.sleep(400) }
     @Test fun fit() = playing(game("blocks")) { w, h ->

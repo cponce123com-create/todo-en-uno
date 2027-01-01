@@ -150,7 +150,7 @@ private class Road {
                 val cy = ys[a] + (ys[a + 1] - ys[a]) * t; val cw = ws[a] + (ws[a + 1] - ws[a]) * t; val cx = xs[a] + (xs[a + 1] - xs[a]) * t
                 clipRect(-20f, -20f, w + 20f, clip[a].coerceAtLeast(0f) + 1f) { drawCar(cx + car.x * cw, cy, cw * .36f, CarTints[car.tint]) }
             }
-            if (i % 9 == 0 && n < 130) {
+            if (i % 9 == 0 && n in 4..129) {
                 val side = if (i % 18 == 0) -1f else 1f
                 val r = ws[n]
                 val cx = xs[n] + side * r * (1.5f + (i * 7 % 5) * .22f)
@@ -266,5 +266,5 @@ internal fun LlamaScreen(play: Play) {
         }
     }
 }
-private const val GROUND = 78f
+private const val GROUND = 74f
 private val Skies = listOf(Color(0xFF2E8FD0) to Color(0xFFBDE9F2), Color(0xFF6A3E9C) to Color(0xFFFFB27A), Color(0xFF0E1540) to Color(0xFF4B5AA8))

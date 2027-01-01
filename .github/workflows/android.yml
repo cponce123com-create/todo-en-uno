@@ -120,7 +120,7 @@ jobs:
         run: |
           D=$(find app/build/outputs/connected_android_test_additional_output -name '*.jpg' -printf '%h\n' -quit); ls "$D" | wc -l
           sudo apt-get install -y -q imagemagick > /dev/null
-          cd "$D"; mkdir -p v h; for f in juego_*.jpg; do if [ $(identify -format '%[fx:w>h]' $f) = 1 ]; then mv $f h/; else mv $f v/; fi; done
+          cd "$D"; for f in cuadros_*.txt; do echo "## $f"; cat $f; echo; done; mkdir -p v h; for f in juego_*.jpg; do if [ $(identify -format '%[fx:w>h]' $f) = 1 ]; then mv $f h/; else mv $f v/; fi; done
           montage -label '%t' v/*.jpg -tile 5x2 -geometry 390x+6+6 -quality 66 /tmp/hoja_v%02d.jpg || true
           montage -label '%t' h/*.jpg -tile 2x3 -geometry 900x+6+6 -quality 66 /tmp/hoja_h%02d.jpg || true
           for f in /tmp/hoja_*.jpg; do echo "@@INICIO $(basename $f)"; base64 -w 4000 "$f"; echo "@@FIN"; done

@@ -85,5 +85,5 @@ class LlamaGame(val width: Float, private val random: Random = Random.Default) {
         }?.let { it.hit = true; lives--; safe = 1.8f; events += GameEvent(GameEvent.Kind.HURT, X + WIDTH / 2, y + 8f) }
     }
 
-    companion object { const val X = 26f; const val WIDTH = 17f }
+    companion object { const val X = 54f; const val WIDTH = 17f }
 }
