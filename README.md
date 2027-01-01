@@ -1,6 +1,6 @@
 # Todo en Uno · Android
 
-66 herramientas de uso diario en una sola app: sin anuncios, sin cuentas y con los datos en el teléfono.
+72 herramientas de uso diario en una sola app: sin anuncios, sin cuentas y con los datos en el teléfono.
 Kotlin, Jetpack Compose y Material 3. Android 8.0 (API 26) o superior.
 
 ## Descargar el APK
@@ -32,7 +32,7 @@ Sin ese secreto, cada compilación sale con una firma distinta y hay que desinst
 | Personal | Notas, DNI cifrado, decidir al azar, mezclar colores |
 | Lectura | Biblia RV1909, leer en voz alta, recetario EPUB |
 | Perú | Sismos (IGP y USGS), clima, Constitución |
-| Juegos | 2048, Breakout, Puzzle 15, Snake, Bloques, Nave |
+| Juegos | Serpiente, Rompebloques, Nave, Carrera, Llama veloz, Hockey de mesa, 2048, Encaja bloques, Buscaminas, Sudoku, Solitario, Cuatro en línea |
 
 ## Qué usa Internet
 
@@ -57,11 +57,12 @@ Las pruebas avisan si falta alguno de los tres.
 
 ## Pruebas
 
-Cada pull request compila el APK, corre pruebas unitarias y Lint, y en un emulador abre las 66 herramientas, comprueba
+Cada pull request compila el APK, corre pruebas unitarias y Lint, y en un emulador abre las 72 herramientas, juega
+los 12 juegos tocando la pantalla y comprueba
 que el temporizador suene, que la grabadora guarde, que el escáner enderece una hoja y que las notas no se pierdan.
 No reemplaza la prueba en un teléfono real: brújula, nivel, GPS, micrófono y cámara dependen de cada equipo.
 
 ## Créditos
 
 Iconos [Phosphor](https://phosphoricons.com) (MIT). Letras Outfit y JetBrains Mono (OFL). Biblia RV1909 de BibleAquifer.
-Juegos adaptados: ver [fuentes](docs/JUEGOS_OPEN_SOURCE.md). Detalle de cambios: [auditoría 1.0](docs/AUDITORIA_1_0.md).
+2048 se basa en el de Gabriele Cirulli (MIT); los demás [juegos](docs/JUEGOS.md) son código y dibujos propios. Detalle de cambios: [auditoría 1.0](docs/AUDITORIA_1_0.md).
