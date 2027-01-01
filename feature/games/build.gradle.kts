@@ -21,6 +21,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
 }

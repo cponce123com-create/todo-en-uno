@@ -1,88 +1,86 @@
 package pe.todoenuno.app
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.up
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Assert.*
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import pe.todoenuno.games.GameControl
-import pe.todoenuno.games.GamesScreen
+import pe.todoenuno.design.Ph
+import pe.todoenuno.games.HoldButton
+import pe.todoenuno.games.TapButton
 
 @RunWith(AndroidJUnit4::class)
 class GameControlsTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose = createComposeRule()
 
-    @Test fun touchDownActsBeforeFingerIsReleasedAndDoesNotDoubleFire() {
-        val count=java.util.concurrent.atomic.AtomicInteger()
-        compose.setContent {MaterialTheme {
-            GameControl("↑","Subir",true,Modifier.testTag("control")){count.incrementAndGet()}
-        }}
-        compose.onNodeWithTag("control").performTouchInput{down(center)}
-        compose.runOnIdle{assertEquals(1,count.get())}
-        compose.onNodeWithTag("control").performTouchInput{up()}
-        compose.runOnIdle{assertEquals(1,count.get())}
+    @Test fun actsOnTouchDownOnlyOnce() {
+        val count = AtomicInteger()
+        compose.setContent { MaterialTheme { TapButton(Ph.arrowUp, "Saltar", true, Modifier.testTag("control")) { count.incrementAndGet() } } }
+        compose.onNodeWithTag("control").performTouchInput { down(center) }
+        compose.runOnIdle { assertEquals(1, count.get()) }
+        compose.onNodeWithTag("control").performTouchInput { up() }
+        compose.runOnIdle { assertEquals(1, count.get()) }
+        compose.onNodeWithTag("control").performClick()
+        compose.runOnIdle { assertEquals(2, count.get()) }
     }
-    @Test fun holdingRepeatsAndReleaseStopsActions() {
-        val count=java.util.concurrent.atomic.AtomicInteger()
-        compose.setContent {MaterialTheme {
-            GameControl("Fuego","Disparar",true,Modifier.testTag("control"),80L){count.incrementAndGet()}
-        }}
-        compose.onNodeWithTag("control").performTouchInput{down(center)}
-        compose.waitUntil(2000){count.get()>=3}
-        compose.onNodeWithTag("control").performTouchInput{up()}
-        var released=0
-        compose.runOnIdle{released=count.get()}
+
+    @Test fun holdingRepeatsAndReleasingStops() {
+        val count = AtomicInteger()
+        compose.setContent { MaterialTheme { TapButton(Ph.arrowUp, "Disparar", true, Modifier.testTag("control"), repeat = 80) { count.incrementAndGet() } } }
+        compose.onNodeWithTag("control").performTouchInput { down(center) }
+        compose.waitUntil(2000) { count.get() >= 3 }
+        compose.onNodeWithTag("control").performTouchInput { up() }
+        val released = compose.runOnIdle { count.get() }
         compose.mainClock.advanceTimeBy(500)
-        compose.runOnIdle{assertEquals(released,count.get())}
+        compose.runOnIdle { assertEquals(released, count.get()) }
     }
-    @Test fun disablingControlCancelsHeldAction() {
-        val count=java.util.concurrent.atomic.AtomicInteger()
+
+    /** Al pausar con el dedo puesto, el mando no puede quedarse «pegado». */
+    @Test fun disablingReleasesAHeldControl() {
+        var held = false
         var enabled by mutableStateOf(true)
-        compose.setContent {MaterialTheme {
-            GameControl("→","Derecha",enabled,Modifier.testTag("control"),80L){count.incrementAndGet()}
-        }}
-        compose.onNodeWithTag("control").performTouchInput{down(center)}
-        compose.waitUntil(2000){count.get()>=2}
-        compose.runOnIdle{enabled=false}
-        compose.waitForIdle()
-        var stopped=0
-        compose.runOnIdle{stopped=count.get()}
-        compose.mainClock.advanceTimeBy(500)
-        compose.runOnIdle{assertEquals(stopped,count.get())}
+        compose.setContent { MaterialTheme { HoldButton(Ph.arrowRight, "Derecha", enabled, Modifier.testTag("control")) { held = it } } }
+        compose.onNodeWithTag("control").performTouchInput { down(center) }
+        compose.runOnIdle { assertEquals(true, held); enabled = false }
+        compose.runOnIdle { assertEquals(false, held) }
         compose.onNodeWithTag("control").assertIsNotEnabled()
-        compose.onNodeWithTag("control").performTouchInput{up()}
     }
-    @Test fun movingAndFiringCanBeHeldTogether() {
-        val moves=java.util.concurrent.atomic.AtomicInteger()
-        val shots=java.util.concurrent.atomic.AtomicInteger()
-        compose.setContent {MaterialTheme {
-            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                GameControl("←","Mover",true,Modifier.testTag("move"),80L){moves.incrementAndGet()}
-                GameControl("Fuego","Disparar",true,Modifier.testTag("fire"),100L){shots.incrementAndGet()}
+
+    @Test fun twoControlsCanBeHeldTogether() {
+        var moving = false
+        var firing = false
+        compose.setContent {
+            MaterialTheme {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HoldButton(Ph.arrowLeft, "Mover", true, Modifier.testTag("move")) { moving = it }
+                    HoldButton(Ph.bomb, "Fuego", true, Modifier.testTag("fire")) { firing = it }
+                }
             }
-        }}
-        val left=compose.onNodeWithTag("move").fetchSemanticsNode().boundsInRoot.center
-        val right=compose.onNodeWithTag("fire").fetchSemanticsNode().boundsInRoot.center
-        compose.onRoot().performTouchInput {down(0,left);down(1,right)}
-        compose.waitUntil(2000){moves.get()>=2 && shots.get()>=2}
-        compose.onRoot().performTouchInput {up(0);up(1)}
-    }
-    @Test fun accessibilityClickActsOnceAndPausedGameDisablesControls() {
-        compose.setContent {MaterialTheme {GamesScreen("shooter")}}
-        compose.onNodeWithContentDescription("Nave: disparar").assertIsNotEnabled()
-        compose.onNodeWithText("Empezar").performClick()
-        compose.onNodeWithContentDescription("Nave: disparar").assertIsEnabled().performClick()
-        compose.onNodeWithText("Pausa").performClick()
-        compose.onNodeWithContentDescription("Nave: disparar").assertIsNotEnabled()
-        compose.onNodeWithText("Continuar partida").assertExists()
+        }
+        val left = compose.onNodeWithTag("move").fetchSemanticsNode().boundsInRoot.center
+        val right = compose.onNodeWithTag("fire").fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { down(0, left); down(1, right) }
+        compose.runOnIdle { assertEquals(true to true, moving to firing) }
+        compose.onRoot().performTouchInput { up(0) }
+        compose.runOnIdle { assertEquals(false to true, moving to firing) }
+        compose.onRoot().performTouchInput { up(1) }
     }
 }

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 /** Destinos tipados. Cada herramienta admite sus propias subpantallas. */
 @Serializable object HomeRoute
 @Serializable object AllToolsRoute
+@Serializable object GamesRoute
 @Serializable object FavoritesRoute
 @Serializable object SettingsRoute
 

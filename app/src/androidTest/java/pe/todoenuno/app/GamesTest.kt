@@ -1,0 +1,143 @@
+package pe.todoenuno.app
+
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.net.Uri
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import pe.todoenuno.games.GameInfo
+import pe.todoenuno.games.Games
+
+/** Juega de verdad: toca la pantalla del emulador como lo haría una persona. */
+@RunWith(AndroidJUnit4::class)
+class GamesTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val automation = instrumentation.uiAutomation
+    private val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it).apply { mkdirs() } }
+
+    @Before fun clean() { context.getSharedPreferences("juegos", 0).edit().clear().commit() }
+
+    private fun shot(name: String) {
+        val image = automation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false) ?: return
+        folder?.let { dir -> File(dir, "juego_$name.jpg").outputStream().use { Bitmap.createScaledBitmap(image, image.width / 2, image.height / 2, true).compress(Bitmap.CompressFormat.JPEG, 84, it) } }
+    }
+    private fun search(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.contentDescription?.toString() == text || node.text?.toString() == text) return node
+        for (i in 0 until node.childCount) search(node.getChild(i), text)?.let { return it }
+        return null
+    }
+    private fun find(text: String, wait: Long = 8000): Rect? {
+        val limit = SystemClock.uptimeMillis() + wait
+        do {
+            search(automation.rootInActiveWindow, text)?.let { return Rect().apply(it::getBoundsInScreen) }
+            SystemClock.sleep(150)
+        } while (SystemClock.uptimeMillis() < limit)
+        return null
+    }
+    private fun need(text: String): Rect { val at = find(text); assertNotNull("No se encontró «$text»", at); return at!! }
+
+    /** Un dedo que recorre los puntos dados, en píxeles de pantalla. */
+    private fun finger(hold: Long, vararg points: Pair<Float, Float>) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float, y: Float) = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+            .apply { source = InputDevice.SOURCE_TOUCHSCREEN }.also { automation.injectInputEvent(it, true); it.recycle() }
+        send(MotionEvent.ACTION_DOWN, points[0].first, points[0].second)
+        for (i in 1 until points.size) for (k in 1..8) {
+            val (x0, y0) = points[i - 1]; val (x1, y1) = points[i]
+            send(MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8)
+            SystemClock.sleep(12)
+        }
+        SystemClock.sleep(hold)
+        send(MotionEvent.ACTION_UP, points.last().first, points.last().second)
+    }
+    private fun press(text: String, hold: Long = 50) = need(text).let { finger(hold, it.exactCenterX() to it.exactCenterY()) }
+    private fun back() { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); SystemClock.sleep(500) }
+
+    private fun open(info: GameInfo) = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_VIEW; data = Uri.parse("todoenuno://tool/${info.id}") })
+
+    private fun playing(info: GameInfo, play: (width: Float, height: Float) -> Unit) {
+        open(info).use { scenario ->
+            need(info.title); SystemClock.sleep(700)
+            shot("${info.id}_1_menu")
+            press("Jugar")
+            need("Pausa"); SystemClock.sleep(400)
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                assertFalse("${info.id}: barras visibles", ViewCompat.getRootWindowInsets(decor)!!.isVisible(WindowInsetsCompat.Type.systemBars()))
+                assertEquals(info.id, if (info.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
+                assertEquals("${info.id}: orientación", info.landscape, decor.width > decor.height)
+            }
+            val screen = Rect().also { automation.rootInActiveWindow.getBoundsInScreen(it) }
+            play(screen.width().toFloat(), screen.height().toFloat())
+            shot("${info.id}_2_jugando")
+            // Un juego de acción puede haber terminado; si sigue, «atrás» lo pausa y no lo cierra.
+            if (find("Pausa", 300) != null) {
+                back()
+                if (find("En pausa", 1500) != null) { press("Continuar"); need("Pausa"); back() }
+            }
+            SystemClock.sleep(900)
+            shot("${info.id}_3_final")
+            assertTrue("${info.id}: sin salida", find("Salir") != null)
+            press("Salir")
+            need("Inicio")
+            scenario.onActivity { assertTrue("${info.id}: no volvieron las barras", ViewCompat.getRootWindowInsets(it.window.decorView)!!.isVisible(WindowInsetsCompat.Type.systemBars())) }
+        }
+    }
+    private fun game(id: String) = Games.find(id)!!
+
+    @Test fun snake() = playing(game("snake")) { w, h ->
+        press("Arriba"); SystemClock.sleep(500); press("Derecha"); SystemClock.sleep(300); finger(60, w / 2 to h * .3f, w / 2 to h * .45f); SystemClock.sleep(600); press("Izquierda"); SystemClock.sleep(500)
+    }
+    @Test fun bricks() = playing(game("breakout")) { w, h ->
+        press("Lanzar la bola"); repeat(5) { press("Mover a la derecha", 350); press("Mover a la izquierda", 500); finger(100, w * .3f to h * .5f, w * .6f to h * .5f) }
+    }
+    @Test fun ship() = playing(game("shooter")) { w, h -> repeat(6) { finger(300, w * .5f to h * .55f, w * .2f to h * .5f, w * .8f to h * .5f, w * .5f to h * .55f) }; press("Bomba"); press("Fuego", 700) }
+    @Test fun race() = playing(game("race")) { _, _ -> SystemClock.sleep(8000); press("Turbo", 2500); press("Girar a la derecha", 300) }
+    @Test fun llama() = playing(game("llama")) { _, _ -> repeat(5) { press("Saltar", 200); SystemClock.sleep(500) }; press("Saltar", 150) }
+    @Test fun hockey() = playing(game("hockey")) { w, h -> repeat(5) { finger(80, w * .5f to h * .8f, w * .35f to h * .58f, w * .6f to h * .62f, w * .5f to h * .8f) } }
+    @Test fun tiles() = playing(game("2048")) { w, h -> repeat(6) { press("Izquierda"); press("Abajo"); finger(40, w * .3f to h * .4f, w * .7f to h * .4f); press("Arriba") }; SystemClock.sleep(400) }
+    @Test fun fit() = playing(game("blocks")) { w, h ->
+        for ((slot, x, y) in listOf(Triple(.18f, .25f, .6f), Triple(.5f, .7f, .5f), Triple(.82f, .4f, .45f))) finger(80, w * slot to h * .85f, w * x to h * y)
+        SystemClock.sleep(400)
+    }
+    @Test fun mines() = playing(game("mines")) { w, h -> finger(40, w * .5f to h * .45f); press("Bandera"); finger(40, w * .08f to h * .12f); press("Cavar"); finger(800, w * .92f to h * .12f); SystemClock.sleep(300) }
+    @Test fun sudoku() = playing(game("sudoku")) { w, h -> press("Pista (3)"); SystemClock.sleep(300); press("Notas"); finger(40, w * .5f to h * .3f); press("Pista (2)"); SystemClock.sleep(400) }
+    @Test fun solitaire() = playing(game("solitaire")) { w, h -> repeat(3) { finger(40, w * .08f to h * .12f); SystemClock.sleep(250) }; for (i in 0..6) { finger(40, w * (.09f + i * .137f) to h * (.255f + i * .0145f)); SystemClock.sleep(350) }; press("Pista"); SystemClock.sleep(200) }
+    @Test fun four() = playing(game("four")) { w, h -> repeat(4) { i -> finger(60, w * (.5f - i * .12f) to h * .5f); SystemClock.sleep(2300) } }
+
+    /** Las partidas de mesa se retoman aunque se cierre la app. */
+    @Test fun puzzlesResume() {
+        open(game("sudoku")).use { press("Jugar"); need("Pausa"); press("Pista (3)"); SystemClock.sleep(400) }
+        open(game("sudoku")).use { press("Continuar partida"); need("Pausa") }
+    }
+
+    @Test fun hubListsEveryGameAndOpensOne() {
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+            press("Juegos"); need("Acción"); SystemClock.sleep(600)
+            shot("00_seccion")
+            finger(0, 500f to 1400f, 500f to 300f); SystemClock.sleep(900)
+            shot("00_seccion2")
+            press(Games.find("four")!!.let { "${it.title}: ${it.goal}" })
+            need("Jugar")
+        }
+    }
+}
