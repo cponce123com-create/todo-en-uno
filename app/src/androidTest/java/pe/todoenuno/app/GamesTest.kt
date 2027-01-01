@@ -53,6 +53,7 @@ class GamesTest {
     private fun find(text: String, wait: Long = 8000): Rect? {
         val limit = SystemClock.uptimeMillis() + wait
         do {
+            if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
             search(automation.rootInActiveWindow, text)?.let { return Rect().apply(it::getBoundsInScreen) }
             SystemClock.sleep(150)
         } while (SystemClock.uptimeMillis() < limit)
@@ -85,9 +86,12 @@ class GamesTest {
         open(info).use { scenario ->
             need(info.title); SystemClock.sleep(700)
             shot("${info.id}_1_menu")
+            lateinit var activity: MainActivity
+            scenario.onActivity { activity = it }
             press("Jugar")
             if (quick) SystemClock.sleep(700) else { need("Pausa"); SystemClock.sleep(400) }
-            scenario.onActivity { activity ->
+            // Sin esperar a que la app quede quieta: un juego en marcha nunca lo está.
+            instrumentation.runOnMainSync {
                 val decor = activity.window.decorView
                 assertFalse("${info.id}: barras visibles", ViewCompat.getRootWindowInsets(decor)!!.isVisible(WindowInsetsCompat.Type.statusBars()))
                 assertEquals(info.id, if (info.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
