@@ -122,11 +122,13 @@ private class FitLayout(size: Size) {
     val side = minOf(size.width, size.height * .68f)
     val cell = side / FitEngine.SIZE
     val left = (size.width - side) / 2
-    private val rest = size.height - side
-    val top = rest * .1f
     val slot = size.width / 3
-    val trayTop = top + side + rest * .08f
-    val trayHeight = size.height - trayTop
+    private val space = size.height - side
+    val trayHeight = minOf(space * .84f, slot * 1.12f)
+    // Lo que sobra se reparte arriba, entre tablero y bandeja, y abajo.
+    private val spare = (space - trayHeight) / 3
+    val top = spare
+    val trayTop = top + side + spare
     fun small(piece: FitPiece) = minOf(cell * .62f, slot * .86f / maxOf(piece.width, 3), trayHeight * .86f / maxOf(piece.height, 3))
 }
 

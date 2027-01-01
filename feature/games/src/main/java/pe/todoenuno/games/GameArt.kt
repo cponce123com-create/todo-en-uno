@@ -327,7 +327,7 @@ private fun DrawScope.cover(id: String, ink: Ink) {
             for (i in 0..8) for (j in 0..8) { val d = digits[(i * 4 + j * 7) % 9]; if (d != '0') text("$d", 26.9f + i * 8.9f, 14.5f + j * 8.9f, 7f, if ((i + j) % 4 == 0) Color(0xFF7A4BE0) else Color(0xFF2A2440)) }
             for (i in 1..8) { val w = if (i % 3 == 0) 1f else .3f; val at = 22.5f + i * 8.9f; drawLine(Color(0xFF6E5FA0), Offset(at, 10f), Offset(at, 90f), w); drawLine(Color(0xFF6E5FA0), Offset(22.5f, at - 12.5f), Offset(102.5f, at - 12.5f), w) }
         }
-        "solitaire" -> listOf(Triple(-16f, 13 + 11, 30f), Triple(0f, 12, 50f), Triple(16f, 39, 72f)).forEach { (turn, card, x) ->
+        "solitaire" -> listOf(Triple(-15f, 13 + 11, 40f), Triple(0f, 12, 61.5f), Triple(15f, 39, 83f)).forEach { (turn, card, x) ->
             withTransform({ rotate(turn, Offset(x, 110f)); translate(x - 18f, 22f) }) { drawCard(ink, card, 0f, 0f, 38f, 54f) }
         }
         else -> {

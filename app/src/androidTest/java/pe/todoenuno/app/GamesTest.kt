@@ -58,7 +58,7 @@ class GamesTest {
         } while (SystemClock.uptimeMillis() < limit)
         return null
     }
-    private fun need(text: String): Rect { val at = find(text); assertNotNull("No se encontró «$text»", at); return at!! }
+    private fun need(text: String): Rect { val at = find(text); if (at == null) shot("zz_fallo_$text"); assertNotNull("No se encontró «$text»", at); return at!! }
 
     /** Un dedo que recorre los puntos dados, en píxeles de pantalla. */
     private fun finger(hold: Long, vararg points: Pair<Float, Float>) {
@@ -74,7 +74,8 @@ class GamesTest {
         SystemClock.sleep(hold)
         send(MotionEvent.ACTION_UP, points.last().first, points.last().second)
     }
-    private fun press(text: String, hold: Long = 50) = need(text).let { finger(hold, it.exactCenterX() to it.exactCenterY()) }
+    private fun press(at: Rect, hold: Long = 50) = finger(hold, at.exactCenterX() to at.exactCenterY())
+    private fun press(text: String, hold: Long = 50) = press(need(text), hold)
     private fun back() { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); SystemClock.sleep(500) }
 
     private fun open(info: GameInfo) = ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).apply { action = Intent.ACTION_VIEW; data = Uri.parse("todoenuno://tool/${info.id}") })
@@ -104,7 +105,10 @@ class GamesTest {
             assertTrue("${info.id}: sin salida", find("Salir") != null)
             press("Salir")
             need("Inicio")
-            scenario.onActivity { assertTrue("${info.id}: no volvieron las barras", ViewCompat.getRootWindowInsets(it.window.decorView)!!.isVisible(WindowInsetsCompat.Type.systemBars())) }
+            var bars = false
+            val limit = SystemClock.uptimeMillis() + 5000
+            while (!bars && SystemClock.uptimeMillis() < limit) { SystemClock.sleep(200); scenario.onActivity { bars = ViewCompat.getRootWindowInsets(it.window.decorView)!!.isVisible(WindowInsetsCompat.Type.systemBars()) } }
+            assertTrue("${info.id}: no volvieron las barras", bars)
         }
     }
     private fun game(id: String) = Games.find(id)!!
@@ -113,11 +117,12 @@ class GamesTest {
         press("Arriba"); SystemClock.sleep(500); press("Derecha"); SystemClock.sleep(300); finger(60, w / 2 to h * .3f, w / 2 to h * .45f); SystemClock.sleep(600); press("Izquierda"); SystemClock.sleep(500)
     }
     @Test fun bricks() = playing(game("breakout")) { w, h ->
-        press("Lanzar la bola"); repeat(5) { press("Mover a la derecha", 350); press("Mover a la izquierda", 500); finger(100, w * .3f to h * .5f, w * .6f to h * .5f) }
+        val launch = need("Lanzar la bola"); val right = need("Mover a la derecha"); val left = need("Mover a la izquierda")
+        press(launch); repeat(4) { press(right, 350); press(left, 500); finger(100, w * .3f to h * .5f, w * .6f to h * .5f); press(launch) }
     }
     @Test fun ship() = playing(game("shooter")) { w, h -> repeat(6) { finger(300, w * .5f to h * .55f, w * .2f to h * .5f, w * .8f to h * .5f, w * .5f to h * .55f) }; press("Bomba"); press("Fuego", 700) }
-    @Test fun race() = playing(game("race")) { _, _ -> SystemClock.sleep(8000); press("Turbo", 2500); press("Girar a la derecha", 300) }
-    @Test fun llama() = playing(game("llama")) { _, _ -> repeat(5) { press("Saltar", 200); SystemClock.sleep(500) }; press("Saltar", 150) }
+    @Test fun race() = playing(game("race")) { _, _ -> val turbo = need("Turbo"); val right = need("Girar a la derecha"); SystemClock.sleep(9000); shot("race_2_recta"); press(turbo, 2500); press(right, 300) }
+    @Test fun llama() = playing(game("llama")) { _, _ -> val jump = need("Saltar"); val duck = need("Agacharse"); repeat(4) { press(jump, 200); SystemClock.sleep(500); shot("llama_2_paso$it") }; press(duck, 400); press(jump, 120) }
     @Test fun hockey() = playing(game("hockey")) { w, h -> repeat(5) { finger(80, w * .5f to h * .8f, w * .35f to h * .58f, w * .6f to h * .62f, w * .5f to h * .8f) } }
     @Test fun tiles() = playing(game("2048")) { w, h -> repeat(6) { press("Izquierda"); press("Abajo"); finger(40, w * .3f to h * .4f, w * .7f to h * .4f); press("Arriba") }; SystemClock.sleep(400) }
     @Test fun fit() = playing(game("blocks")) { w, h ->

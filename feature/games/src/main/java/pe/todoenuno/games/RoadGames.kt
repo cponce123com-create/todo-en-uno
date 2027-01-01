@@ -117,19 +117,24 @@ private class Road {
             x += dx
         }
         var top = h + 20f
+        var from = 0
         for (n in 0 until VIEW) {
             clip[n] = top
-            val y1 = ys[n]; val y2 = ys[n + 1]
-            if (y2 >= top || y2 >= y1) continue
+            val y2 = ys[n + 1]
+            // Detrás de una cuesta no se ve nada; a lo lejos, los tramos de menos de un píxel se juntan en uno.
+            if (y2 >= top) { from = n + 1; continue }
+            if (top - y2 < 1.5f && n < VIEW - 1) continue
+            val a = from; val y1 = ys[a]
+            from = n + 1
             val i = base + n
             val band = (i / 3) % 2 == 0
             val fog = (n / VIEW.toFloat()).let { it * it * .8f }
             fun mist(c: Color) = lerp(c, mood.haze, fog)
-            drawRect(mist(if (band) mood.grassA else mood.grassB), Offset(-20f, y2), Size(w + 40f, y1 - y2 + 1f))
-            strip(mist(if (band) Color(0xFFE9EDF7) else Color(0xFFD9363E)), xs[n], y1 + 1f, ws[n] * 1.13f, xs[n + 1], y2, ws[n + 1] * 1.13f)
-            strip(mist(if (band) Color(0xFF4A4860) else Color(0xFF454359)), xs[n], y1 + 1f, ws[n], xs[n + 1], y2, ws[n + 1])
-            if (band && n < 110) for (lane in listOf(-.33f, .33f)) strip(mist(Color.White), xs[n] + ws[n] * lane, y1, ws[n] * .018f, xs[n + 1] + ws[n + 1] * lane, y2, ws[n + 1] * .018f)
-            if (i % RaceGame.CHECKPOINT in 0..1 && (i > 1 || g.distance > RaceGame.TRACK / 2)) strip(Color.White, xs[n], y1, ws[n], xs[n + 1], y2, ws[n + 1])
+            drawRect(mist(if (band) mood.grassA else mood.grassB), Offset(-20f, y2), Size(w + 40f, maxOf(y1, top) - y2 + 1f))
+            strip(mist(if (band) Color(0xFFE9EDF7) else Color(0xFFD9363E)), xs[a], y1 + 1f, ws[a] * 1.13f, xs[n + 1], y2, ws[n + 1] * 1.13f)
+            strip(mist(if (band) Color(0xFF4A4860) else Color(0xFF454359)), xs[a], y1 + 1f, ws[a], xs[n + 1], y2, ws[n + 1])
+            if (band && n < 110) for (lane in listOf(-.33f, .33f)) strip(mist(Color.White), xs[a] + ws[a] * lane, y1, ws[a] * .018f, xs[n + 1] + ws[n + 1] * lane, y2, ws[n + 1] * .018f)
+            if (i % RaceGame.CHECKPOINT in 0..1 && (i > 1 || g.distance > RaceGame.TRACK / 2)) strip(Color.White, xs[a], y1, ws[a], xs[n + 1], y2, ws[n + 1])
             top = y2
         }
         clip[VIEW] = top

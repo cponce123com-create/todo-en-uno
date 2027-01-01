@@ -70,13 +70,15 @@ internal fun GameStage(
                     if (second != null) second() else Spacer(Modifier.size(1.dp))
                 }
             }
-            if (info.landscape) {
+            // Con el menú abierto, el lector de pantalla no debe ofrecer lo que queda debajo.
+            val covered = if (play.phase == Phase.PLAYING || play.phase == Phase.ENDING) Modifier else Modifier.clearAndSetSemantics { }
+            if (info.landscape) Box(Modifier.fillMaxSize().then(covered)) {
                 Box(Modifier.fillMaxSize().testTag("game_board"), content = board)
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     bar(Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp))
                     sides(Modifier.align(Alignment.BottomCenter).padding(horizontal = 22.dp, vertical = 16.dp))
                 }
-            } else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            } else Column(Modifier.fillMaxSize().then(covered).windowInsetsPadding(WindowInsets.safeDrawing)) {
                 bar(Modifier.padding(horizontal = 10.dp))
                 Box(Modifier.fillMaxWidth().weight(1f).testTag("game_board"), content = board)
                 deck?.invoke()
@@ -153,7 +155,7 @@ private fun GameMenu(play: Play, resumable: Boolean, onNew: () -> Unit, options:
     val end = play.ending.takeIf { play.phase == Phase.OVER }
     val paused = play.phase == Phase.PAUSED
     val solid = !paused && end == null
-    Box(Modifier.fillMaxSize().then(if (solid) Modifier.background(Brush.verticalGradient(listOf(info.sky, info.ground))) else Modifier.background(Color(0xC9060A18)))
+    Box(Modifier.fillMaxSize().then(if (solid) Modifier.background(Brush.verticalGradient(listOf(info.sky, info.ground))) else Modifier.background(Color(0xE8070B1A)))
         // El menú tapa el tablero: los toques no deben llegar debajo.
         .pointerInput(Unit) { detectTapGestures { } }.windowInsetsPadding(WindowInsets.safeDrawing)) {
         val body: @Composable ColumnScope.() -> Unit = {
@@ -195,7 +197,7 @@ private fun GameMenu(play: Play, resumable: Boolean, onNew: () -> Unit, options:
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (maxWidth > maxHeight) Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
-                if (solid) GameCover(info, Modifier.weight(.85f).aspectRatio(1.25f, matchHeightConstraintsFirst = true).padding(vertical = 52.dp).clip(RoundedCornerShape(30.dp)))
+                if (solid) Box(Modifier.weight(.85f).fillMaxHeight().padding(top = 56.dp, bottom = 16.dp), Alignment.Center) { GameCover(info, Modifier.aspectRatio(1.25f).clip(RoundedCornerShape(30.dp))) }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 18.dp).wrapContentWidth().widthIn(max = 420.dp),
                     Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally, body)
             } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 60.dp, bottom = 24.dp).wrapContentWidth().widthIn(max = 440.dp),

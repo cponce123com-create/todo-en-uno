@@ -56,7 +56,7 @@ internal fun SnakeScreen(play: Play) {
                 play.play(if (gained > 10) Sound.LEVEL else Sound.PICKUP); play.tap()
                 play.score = g.score
             }
-            if (g.over) { if (g.lost) { sparks.jolt(.25f); play.play(Sound.HURT) }; play.finish(g.won, if (g.won) "¡Llenaste el tablero!" else "Fin de la partida", "${g.score} puntos · ${g.eaten} manzanas") }
+            if (g.over) { if (g.lost) { sparks.jolt(.25f); play.play(Sound.HURT) }; play.finish(g.won, if (g.won) "¡Llenaste el tablero!" else "Fin de la partida", "${g.score} puntos · ${g.eaten} ${if (g.eaten == 1) "manzana" else "manzanas"}") }
         }
     }
     GameStage(play, {
@@ -359,7 +359,7 @@ internal fun HockeyScreen(play: Play) {
                 drawLine(Coral.copy(alpha = .8f), Offset(0f, h / 2), Offset(100f, h / 2), 1.1f)
                 drawCircle(Blue.copy(alpha = .7f), 15f, Offset(50f, h / 2), style = Stroke(1.1f)); drawCircle(Blue.copy(alpha = .7f), 1.5f, Offset(50f, h / 2))
                 for ((y, color) in listOf(0f to Coral, h to Blue)) {
-                    drawArc(color.copy(alpha = .22f), 0f, 360f, true, Offset(50f - 24f, y - 24f), Size(48f, 48f))
+                    drawArc(color.copy(alpha = .22f), if (y == 0f) 0f else 180f, 180f, true, Offset(50f - 24f, y - 24f), Size(48f, 48f))
                     roundRect(color, 50f - HockeyGame.GOAL, y - 1.4f, HockeyGame.GOAL * 2, 2.8f, 1.4f)
                 }
                 drawRoundRect(Color(0xFF9CC3E6), Offset(0f, 0f), Size(100f, h), CornerRadius(7f), style = Stroke(1f))
