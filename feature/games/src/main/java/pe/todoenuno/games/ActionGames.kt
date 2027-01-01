@@ -257,9 +257,9 @@ internal fun ShipScreen(play: Play) {
             val g = game ?: return@Canvas
             world(g.height, shift = sparks.offset) {
                 g.gifts.forEach { present ->
-                    val (color, text) = when (present.gift) { ShipGame.Gift.WEAPON -> Gold to "ARMA"; ShipGame.Gift.SHIELD -> Sky to "ESC"; ShipGame.Gift.BOMB -> Coral to "BOM"; ShipGame.Gift.LIFE -> Color(0xFFFF8AC9) to "+1" }
+                    val (color, text) = when (present.gift) { ShipGame.Gift.WEAPON -> Gold to "ARMA"; ShipGame.Gift.SHIELD -> Sky to "ESCUDO"; ShipGame.Gift.BOMB -> Coral to "BOMBA"; ShipGame.Gift.LIFE -> Color(0xFFFF8AC9) to "VIDA" }
                     drawCircle(color.copy(alpha = .28f), 6.4f + sin(clock[0] * 6f) * .5f, Offset(present.x, present.y)); drawCircle(color, 5f, Offset(present.x, present.y))
-                    write(ink, text, present.x, present.y, if (text.length > 2) 2.9f else 4.4f, Night)
+                    write(ink, text, present.x, present.y, if (text.length > 4) 2.25f else 2.9f, Night)
                 }
                 g.shots.forEach { drawLine(Gold.copy(alpha = .35f), Offset(it.x, it.y + 5f), Offset(it.x, it.y), 1.8f, StrokeCap.Round); drawLine(Color(0xFFFFF3C4), Offset(it.x, it.y + 2.4f), Offset(it.x, it.y), .9f, StrokeCap.Round) }
                 g.enemies.forEach { foe(it.foe, it.x, it.y, it.foe.radius, it.flash) }

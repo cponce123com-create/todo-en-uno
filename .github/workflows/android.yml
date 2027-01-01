@@ -108,13 +108,13 @@ jobs:
           api-level: 35
           target: default
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
           disable-animations: true
           disable-linux-hw-accel: false
           cores: 2
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -accel on
-          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=pe.todoenuno.app.GamesTest,pe.todoenuno.app.GameControlsTest
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
       - name: Hojas de capturas (temporal)
         if: always()
         run: |

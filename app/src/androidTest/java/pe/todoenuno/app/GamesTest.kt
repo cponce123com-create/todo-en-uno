@@ -125,8 +125,9 @@ class GamesTest {
     }
     private fun game(id: String) = Games.find(id)!!
 
-    @Test fun snake() = playing(game("snake"), true) { w, h ->
-        SystemClock.sleep(900); shot("snake_2_avance"); press("Arriba"); SystemClock.sleep(300); press("Derecha"); SystemClock.sleep(200); finger(60, w / 2 to h * .3f, w / 2 to h * .45f); SystemClock.sleep(600); press("Izquierda"); SystemClock.sleep(500)
+    @Test fun snake() {
+        context.getSharedPreferences("juegos", 0).edit().putInt("option_snake", 1).commit()
+        playing(game("snake"), true) { w, h -> SystemClock.sleep(900); shot("snake_2_avance"); press("Arriba"); SystemClock.sleep(300); press("Derecha"); SystemClock.sleep(200); finger(60, w / 2 to h * .3f, w / 2 to h * .45f); SystemClock.sleep(600); press("Izquierda"); SystemClock.sleep(500) }
     }
     @Test fun bricks() = playing(game("breakout")) { w, h ->
         val launch = need("Lanzar la bola"); val right = need("Mover a la derecha"); val left = need("Mover a la izquierda")

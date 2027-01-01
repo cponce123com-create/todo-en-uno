@@ -132,7 +132,7 @@ private class Road {
             fun mist(c: Color) = lerp(c, mood.haze, fog)
             drawRect(mist(if (band) mood.grassA else mood.grassB), Offset(-20f, y2), Size(w + 40f, maxOf(y1, top) - y2 + 1f))
             strip(mist(if (band) Color(0xFFE9EDF7) else Color(0xFFD9363E)), xs[a], y1 + 1f, ws[a] * 1.13f, xs[n + 1], y2, ws[n + 1] * 1.13f)
-            strip(mist(if (band) Color(0xFF4A4860) else Color(0xFF454359)), xs[a], y1 + 1f, ws[a], xs[n + 1], y2, ws[n + 1])
+            strip(mist(if (band) Color(0xFF4A4860) else Color(0xFF454359)), xs[a], y1 + 2.5f, ws[a], xs[n + 1], y2, ws[n + 1])
             if (band && n < 110) for (lane in listOf(-.33f, .33f)) strip(mist(Color.White), xs[a] + ws[a] * lane, y1, ws[a] * .018f, xs[n + 1] + ws[n + 1] * lane, y2, ws[n + 1] * .018f)
             if (i % RaceGame.CHECKPOINT in 0..1 && (i > 1 || g.distance > RaceGame.TRACK / 2)) strip(Color.White, xs[a], y1, ws[a], xs[n + 1], y2, ws[n + 1])
             top = y2
