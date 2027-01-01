@@ -37,6 +37,9 @@ class GamesTest {
         context.getSharedPreferences("juegos", 0).edit().clear().commit()
         // Android explica la pantalla completa la primera vez; aquí ese aviso taparía el juego.
         automation.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
+        // Un emulador lento puede mostrar «no responde» de otra app encima.
+        automation.executeShellCommand("settings put global hide_error_dialogs 1").close()
+        automation.executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS").close()
         SystemClock.sleep(300)
     }
 
