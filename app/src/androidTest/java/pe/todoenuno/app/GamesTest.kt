@@ -122,14 +122,14 @@ class GamesTest {
     }
     private fun game(id: String) = Games.find(id)!!
 
-    @Test fun snake() = playing(game("snake")) { w, h ->
-        press("Arriba"); SystemClock.sleep(500); press("Derecha"); SystemClock.sleep(300); finger(60, w / 2 to h * .3f, w / 2 to h * .45f); SystemClock.sleep(600); press("Izquierda"); SystemClock.sleep(500)
+    @Test fun snake() = playing(game("snake"), true) { w, h ->
+        SystemClock.sleep(900); shot("snake_2_avance"); press("Arriba"); SystemClock.sleep(300); press("Derecha"); SystemClock.sleep(200); finger(60, w / 2 to h * .3f, w / 2 to h * .45f); SystemClock.sleep(600); press("Izquierda"); SystemClock.sleep(500)
     }
     @Test fun bricks() = playing(game("breakout")) { w, h ->
         val launch = need("Lanzar la bola"); val right = need("Mover a la derecha"); val left = need("Mover a la izquierda")
         press(launch); repeat(4) { press(right, 350); press(left, 500); finger(100, w * .3f to h * .5f, w * .6f to h * .5f); press(launch) }
     }
-    @Test fun ship() = playing(game("shooter")) { w, h -> repeat(6) { finger(300, w * .5f to h * .55f, w * .2f to h * .5f, w * .8f to h * .5f, w * .5f to h * .55f) }; press("Bomba"); press("Fuego", 700) }
+    @Test fun ship() = playing(game("shooter"), true) { w, h -> repeat(6) { finger(300, w * .5f to h * .55f, w * .2f to h * .5f, w * .8f to h * .5f, w * .5f to h * .55f); shot("shooter_2_ola$it") }; press("Bomba"); press("Fuego", 700) }
     @Test fun race() = playing(game("race"), true) { w, h ->
         SystemClock.sleep(6000); shot("race_2_recta")
         for (i in 1..3) { finger(1500, w * .925f to h * .8f); finger(250, w * .245f to h * .855f); SystemClock.sleep(1500); shot("race_2_tramo$i") }

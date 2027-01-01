@@ -156,16 +156,21 @@ internal fun rememberPlay(info: GameInfo): Play {
     return play
 }
 
-/** Bucle a la velocidad de la pantalla. [onFrame] recibe los segundos desde el cuadro anterior. */
+/**
+ * Bucle a la velocidad de la pantalla. [onFrame] recibe los segundos desde el cuadro anterior.
+ * Al terminar la partida el mundo se detiene, pero las chispas acaban de caer.
+ */
 @Composable
-internal fun GameLoop(play: Play, onFrame: (Float) -> Unit) {
+internal fun GameLoop(play: Play, sparks: Sparks, onFrame: (Float) -> Unit) {
     val current by rememberUpdatedState(onFrame)
-    LaunchedEffect(play.running) {
+    val moving = play.phase == Phase.PLAYING || play.phase == Phase.ENDING
+    LaunchedEffect(moving) {
         var last = 0L
-        while (play.running && isActive) withFrameNanos { now ->
+        while ((play.phase == Phase.PLAYING || play.phase == Phase.ENDING) && isActive) withFrameNanos { now ->
             val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceIn(0f, .05f)
             last = now
-            current(dt)
+            sparks.step(dt)
+            if (play.running) current(dt)
             play.frame++
         }
     }

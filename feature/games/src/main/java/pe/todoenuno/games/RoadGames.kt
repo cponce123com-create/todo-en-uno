@@ -43,9 +43,9 @@ internal fun RaceScreen(play: Play) {
     val road = remember { Road() }
     var nitro by remember { mutableIntStateOf(100) }
     fun steer() { game?.steer = (keys[1] - keys[0]).toFloat() }
-    GameLoop(play) { dt ->
+    GameLoop(play, sparks) { dt ->
         val g = game ?: return@GameLoop
-        g.step(dt); sparks.step(dt)
+        g.step(dt)
         g.events.forEach { e ->
             play.react(e)
             when (e.kind) { GameEvent.Kind.HURT -> sparks.jolt(1.6f); GameEvent.Kind.SPECIAL -> sparks.say("¡Control! +tiempo", 0f, 0f, Gold); GameEvent.Kind.PICKUP -> sparks.say("Adelantado +50", 0f, 0f, Color.White); else -> Unit }
@@ -203,10 +203,10 @@ internal fun LlamaScreen(play: Play) {
     var game by remember { mutableStateOf<LlamaGame?>(null) }
     val clock = remember { FloatArray(1) }
     var coins by remember { mutableIntStateOf(0) }
-    GameLoop(play) { dt ->
+    GameLoop(play, sparks) { dt ->
         val g = game ?: return@GameLoop
         clock[0] += dt * g.speed / 7.5f
-        g.step(dt); sparks.step(dt)
+        g.step(dt)
         g.events.forEach { e ->
             play.react(e)
             when (e.kind) { GameEvent.Kind.PICKUP -> sparks.burst(e.x, GROUND - e.y, Gold, 6, 22f, 1f); GameEvent.Kind.HURT -> { sparks.burst(e.x, GROUND - e.y, Color.White, 18, 46f); sparks.jolt(1.3f) }

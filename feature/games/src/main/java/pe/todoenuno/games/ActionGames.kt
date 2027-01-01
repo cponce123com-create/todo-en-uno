@@ -41,10 +41,9 @@ internal fun SnakeScreen(play: Play) {
     val timer = remember { FloatArray(2) }
     var turbo by remember { mutableStateOf(false) }
     fun turn(direction: Direction) { if (play.running && game?.turn(direction) == true) play.play(Sound.TICK) }
-    GameLoop(play) { dt ->
+    GameLoop(play, sparks) { dt ->
         val g = game ?: return@GameLoop
         timer[0] += dt; timer[1] += dt
-        sparks.step(dt)
         val wait = g.interval * if (turbo) .5f else 1f
         if (timer[0] >= wait) {
             timer[0] = (timer[0] - wait).coerceAtMost(wait)
@@ -141,9 +140,9 @@ internal fun BricksScreen(play: Play) {
     val trail = remember { ArrayDeque<Offset>() }
     val push = remember { IntArray(2) }
     fun steer() { game?.push = push[1] - push[0] }
-    GameLoop(play) { dt ->
+    GameLoop(play, sparks) { dt ->
         val g = game ?: return@GameLoop
-        g.step(dt); sparks.step(dt)
+        g.step(dt)
         g.balls.forEach { trail.addLast(Offset(it.x, it.y)) }
         while (trail.size > 14 * g.balls.size.coerceAtLeast(1)) trail.removeFirst()
         g.events.forEach { e ->
@@ -213,10 +212,10 @@ internal fun ShipScreen(play: Play) {
     var bombs by remember { mutableIntStateOf(0) }
     val clock = remember { FloatArray(2) }
     val fire = remember { BooleanArray(2) }
-    GameLoop(play) { dt ->
+    GameLoop(play, sparks) { dt ->
         val g = game ?: return@GameLoop
         clock[0] += dt; clock[1] = (clock[1] - dt * 2.4f).coerceAtLeast(0f)
-        g.step(dt); sparks.step(dt)
+        g.step(dt)
         g.events.forEach { e ->
             play.react(e)
             when (e.kind) {
@@ -316,9 +315,9 @@ internal fun HockeyScreen(play: Play) {
     var game by remember { mutableStateOf<HockeyGame?>(null) }
     val goals = remember { mutableStateListOf(0, 0) }
     val best = "hockey_${rival.name}"
-    GameLoop(play) { dt ->
+    GameLoop(play, sparks) { dt ->
         val g = game ?: return@GameLoop
-        g.step(dt); sparks.step(dt)
+        g.step(dt)
         g.events.forEach { e ->
             play.react(e)
             if (e.kind == GameEvent.Kind.HIT) sparks.burst(e.x, e.y, Color.White, 5, 26f, .9f)
