@@ -247,12 +247,12 @@ private val BlockArt = listOf(0 to 3, 1 to 3, 2 to 3, 0 to 2, 3 to 3, 4 to 3, 4 
 
 /** Portada dibujada de cada juego, sobre un lienzo de 125 × 100. */
 @Composable
-internal fun GameCover(info: GameInfo, modifier: Modifier = Modifier) {
+internal fun GameCover(info: GameInfo, modifier: Modifier = Modifier, rise: Float = .5f) {
     val ink = rememberInk()
     Canvas(modifier) {
         drawRect(Brush.verticalGradient(listOf(lerp(info.sky, Color.White, .12f), info.ground)))
         val scale = maxOf(size.width / 125f, size.height / 100f)
-        withTransform({ translate((size.width - 125 * scale) / 2, (size.height - 100 * scale) / 2); scale(scale, scale, Offset.Zero) }) { cover(info.id, ink) }
+        withTransform({ translate((size.width - 125 * scale) / 2, (size.height - 100 * scale) * rise); scale(scale, scale, Offset.Zero) }) { cover(info.id, ink) }
     }
 }
 

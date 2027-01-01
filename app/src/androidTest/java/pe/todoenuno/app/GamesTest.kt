@@ -33,7 +33,12 @@ class GamesTest {
     private val automation = instrumentation.uiAutomation
     private val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it).apply { mkdirs() } }
 
-    @Before fun clean() { context.getSharedPreferences("juegos", 0).edit().clear().commit() }
+    @Before fun clean() {
+        context.getSharedPreferences("juegos", 0).edit().clear().commit()
+        // Android explica la pantalla completa la primera vez; aquí ese aviso taparía el juego.
+        automation.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
+        SystemClock.sleep(300)
+    }
 
     private fun shot(name: String) {
         val image = automation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false) ?: return
@@ -136,7 +141,11 @@ class GamesTest {
             shot("00_seccion")
             finger(0, 500f to 1400f, 500f to 300f); SystemClock.sleep(900)
             shot("00_seccion2")
-            press(Games.find("four")!!.let { "${it.title}: ${it.goal}" })
+            val name = Games.find("four")!!.let { "${it.title}: ${it.goal}" }
+            var swipes = 0
+            while (find(name, 400) == null && swipes++ < 6) finger(0, 500f to 1400f, 500f to 500f)
+            SystemClock.sleep(900)
+            press(name)
             need("Jugar")
         }
     }

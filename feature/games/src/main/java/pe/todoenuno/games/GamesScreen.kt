@@ -109,8 +109,8 @@ fun GamesHub(onOpen: (String) -> Unit) {
         }
         val hero = last ?: Games.find("llama")!!
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Box(Modifier.fillMaxWidth().height(196.dp).clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button) { onOpen(hero.id) }.testTag("game_hero")) {
-                GameCover(hero, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button) { onOpen(hero.id) }.testTag("game_hero")) {
+                GameCover(hero, Modifier.fillMaxSize(), .2f)
                 Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .78f)))).padding(start = 18.dp, end = 14.dp, top = 40.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (last != null) "Seguir jugando" else "Empieza por aquí", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelLarge)
